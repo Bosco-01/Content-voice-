@@ -45,7 +45,7 @@ Without Lenhub keys, SMS codes and reset links print in the server log (`[sms:de
 ## Deploy on Vercel
 
 1. **Import the repo** in Vercel (framework: Next.js, root: the repo root). No build settings to change: Vercel runs `npm run vercel-build`, which generates Prisma, applies migrations, upserts the voice catalogue, then builds.
-2. **Database** — Storage → add Postgres (e.g. Neon) and connect it. Set `DATABASE_URL` to the **unpooled** connection string (Neon gives it as `DATABASE_URL_UNPOOLED`). It must be available to the *Build* step too, because migrations run during the build.
+2. **Database (required before the first deploy)** — Storage → create/connect Postgres (Neon works). The integration's variables are picked up automatically (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_PRISMA_URL`, `POSTGRES_URL`); migrations use the unpooled one. Or add `DATABASE_URL` yourself under Settings → Environment Variables (Production + Preview). Without a database the build stops with a message saying exactly that.
 3. **Audio storage** — Storage → create a **Blob** store with **Private** access and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`. (Vercel's disk doesn't persist; without Blob, generation fails with a clear error.)
 4. **Environment variables** (Production + Preview):
    - `AUTH_SECRET` — 32+ random characters (`openssl rand -base64 32`)
