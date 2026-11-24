@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+  // native = dev machine, rhel = Vercel, musl = the Alpine Docker image
+  binaryTargets = ["native", "rhel-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan {
+  FREE
+  CREATOR
+  BUSINESS
+}
+
+enum BillingPeriod {
+  MONTHLY
+  ANNUAL
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String?   @unique
+  phone        String?   @unique
+  passwordHash String?
+  name         String?
+  plan         Plan      @default(FREE)
+  planPeriod   BillingPeriod?
+  planEndsAt   DateTime?
+  /// User turned off renewal reminders ("cancel"): access continues until planEndsAt.
+  planCancelled Boolean  @default(false)
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+
+  clips      Clip[]
+  favourites Favourite[]
+  payments   Payment[]
+  resets     PasswordReset[]
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Voice {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  language    String
+  accent      String
+  gender      String
+  ageRange    String
+  description String
+  tags        String[]
+  premium     Boolean  @default(false)
+  /// "azure" | "elevenlabs" | "mock"
+  engine      String
+  /// Provider voice id (Azure short name, ElevenLabs id). Empty = not configured yet.
+  engineVoice String   @default("")
+  sampleText  String
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  clips      Clip[]
+  favourites Favourite[]
+}
+
+model Favourite {
+  userId    String
+  voiceId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  voice     Voice    @relation(fields: [voiceId], references: [id], onDelete: Cascade)
+
+  @@id([userId, voiceId])
+}
+
+model Clip {
+  id         String   @id @default(cuid())
+  userId     String
+  voiceId    String
+  text       String
+  chars      Int
+  speed      Float    @default(1)
+  style      String   @default("natural")
+  durationMs Int
+  /// ~96 normalised peaks (0..1) for the waveform.
+  peaks      Json
+  engine     String
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  voice      Voice    @relation(fields: [voiceId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  userId         String
+  plan           Plan
+  period         BillingPeriod
+  amountKobo     Int
+  orderReference String        @unique
+  status         PaymentStatus @default(PENDING)
+  raw            Json?
+  createdAt      DateTime      @default(now())
+  paidAt         DateTime?
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  userId    String?
+  name      String
+  props     Json?
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
+}
