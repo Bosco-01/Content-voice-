@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { gradAt } from "./brand";
 
 function resample(peaks: number[], n: number) {
   if (peaks.length <= n) return peaks;
@@ -27,8 +28,11 @@ export function Waveform({
   label = "Seek",
   playing,
   bars = 60,
+  gradient = false,
 }: {
   bars?: number;
+  /** Show the whole wave in the brand gradient (unplayed part dimmed), as on the brand board. */
+  gradient?: boolean;
   peaks: number[];
   progress: number;
   height?: number;
@@ -91,7 +95,14 @@ export function Waveform({
         <i
           key={i}
           className={i < played ? "is-played" : undefined}
-          style={{ height: `${Math.max(8, Math.round(p * 100))}%`, ["--i" as string]: String(i) } as React.CSSProperties}
+          style={
+            {
+              height: `${Math.max(8, Math.round(p * 100))}%`,
+              ["--i" as string]: String(i),
+              background: i < played || gradient ? gradAt(i / Math.max(1, shown.length - 1)) : undefined,
+              opacity: gradient && i >= played ? 0.32 : undefined,
+            } as React.CSSProperties
+          }
         />
       ))}
       {onSeek && hover !== null && <span className="wave-hover" style={{ left: `${hover * 100}%` }} />}

@@ -32,7 +32,7 @@ export function UsageMeter({ usage, plan, compact }: { usage: UsageView; plan: s
         <i style={{ width: `${pct}%` }} />
       </div>
       {plan === "Free" && (
-        <Link href="/pricing" className="btn btn-primary btn-sm" style={{ marginTop: 4 }}>
+        <Link href="/plans" className="btn btn-primary btn-sm" style={{ marginTop: 4 }}>
           Get 15× more with Creator
         </Link>
       )}

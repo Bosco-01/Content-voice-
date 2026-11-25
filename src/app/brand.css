@@ -1,0 +1,479 @@
+/* ═══════════════════ Brand layer (ContentVoice brand board) ═══════════════════ */
+
+.brand {
+  gap: 10px;
+}
+.brand b {
+  color: var(--accent);
+}
+[data-theme="light"] .brand b {
+  color: var(--violet);
+}
+.wave-mark path:first-child {
+  stroke-dasharray: 120 20;
+  animation: markFlow 6s linear infinite;
+}
+@keyframes markFlow {
+  to {
+    stroke-dashoffset: -140;
+  }
+}
+
+/* Gradient text, slowly shimmering along the brand wave colours. */
+.grad-text {
+  background: var(--grad);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradShift 6s var(--ease-in-out) infinite alternate;
+}
+@keyframes gradShift {
+  to {
+    background-position: 100% 0;
+  }
+}
+.citron {
+  color: var(--accent);
+}
+[data-theme="light"] .citron {
+  color: var(--violet);
+}
+
+/* Flowing ribbons: each band drifts and undulates on its own loop. */
+.ribbons {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.ribbons svg {
+  width: 100%;
+  height: 100%;
+}
+.ribbon {
+  fill: none;
+  stroke-linecap: round;
+  transform-origin: 50% 50%;
+  animation-name: ribbonFlow;
+  animation-timing-function: var(--ease-in-out);
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+@keyframes ribbonFlow {
+  0% {
+    transform: translate(-3%, 0) scaleY(1);
+  }
+  50% {
+    transform: translate(1.5%, -4%) scaleY(1.18);
+  }
+  100% {
+    transform: translate(4%, 3%) scaleY(0.86);
+  }
+}
+[data-theme="light"] .ribbons {
+  opacity: 0.85;
+}
+
+/* Sidebar: the active item is a citron pill, as on the board. */
+.nav a {
+  border-radius: 999px;
+}
+.nav a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.nav a[aria-current="page"]::before {
+  display: none;
+}
+.nav-badge {
+  margin-left: auto;
+}
+.nav a[aria-current="page"] .nav-badge {
+  background: rgba(26, 16, 34, 0.15);
+  color: var(--on-accent);
+}
+
+/* Top bar on every size (board: avatar top-right). */
+@media (min-width: 1024px) {
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 36px;
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(1.4);
+    border-bottom: 1px solid var(--line);
+  }
+}
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 13px var(--font-display);
+  color: #1a1022;
+  background: var(--grad);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line-2);
+  transition: transform var(--t) var(--spring);
+}
+.avatar:hover {
+  transform: scale(1.08);
+}
+@media (max-width: 1023px) {
+  .tabbar {
+    grid-template-columns: repeat(5, 1fr) !important;
+  }
+  .tabbar a {
+    font-size: 10.5px !important;
+  }
+}
+
+/* ───────── Studio (board layout) ───────── */
+.studio2 {
+  position: relative;
+  max-width: 1080px;
+  padding: 28px 36px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.studio2-head {
+  position: relative;
+  isolation: isolate;
+  border-radius: 26px;
+  overflow: hidden;
+  padding: 28px 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.studio2-head .ribbons {
+  left: 42%;
+  top: -18%;
+  -webkit-mask: linear-gradient(90deg, transparent 0%, transparent 30%, #000 75%);
+  mask: linear-gradient(90deg, transparent 0%, transparent 30%, #000 75%);
+}
+.studio2-head > :not(.ribbons) {
+  position: relative;
+  z-index: 1;
+}
+.composer {
+  border-radius: 26px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.composer .script {
+  border-radius: 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.ctl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+/* Pill dropdowns (a native <select> underneath, for accessibility). */
+.pill-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 38px 0 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: border-color var(--t-fast), transform var(--t) var(--spring), background-color var(--t-fast);
+}
+.pill-select:hover {
+  border-color: var(--accent);
+}
+.pill-select:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.pill-select > .pill-ico {
+  color: var(--accent);
+  display: grid;
+}
+[data-theme="light"] .pill-select > .pill-ico {
+  color: var(--violet);
+}
+.pill-select .chev {
+  position: absolute;
+  right: 14px;
+  color: var(--muted);
+}
+.pill-select select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+button.pill-select {
+  cursor: pointer;
+}
+/* The big round Generate button. */
+.gen-circle {
+  position: relative;
+  margin-left: auto;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 14px 34px -12px var(--accent-glow);
+  transition: transform var(--t-slow) var(--spring), box-shadow var(--t);
+}
+.gen-circle:hover:not(:disabled) {
+  transform: scale(1.07);
+  box-shadow: 0 18px 44px -10px var(--accent-glow);
+}
+.gen-circle:active:not(:disabled) {
+  transform: scale(0.93);
+}
+.gen-circle:disabled {
+  opacity: 0.5;
+}
+.gen-circle::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  opacity: 0;
+}
+.gen-circle.is-ready::before {
+  animation: genPulse 2.6s var(--ease-out) infinite;
+}
+@keyframes genPulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.gen-circle .gen-ring {
+  position: absolute;
+  inset: -5px;
+  transform: rotate(-90deg);
+}
+.gen-circle .gen-ring circle {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* Player bar under the composer. */
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.player-bar .play {
+  background: var(--violet);
+  border-color: var(--violet);
+  color: #fff;
+}
+.player-bar .play.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.player-bar .wave {
+  flex: 1;
+}
+.player-time {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.player-bar .icon-btn {
+  color: var(--text);
+}
+.player-empty {
+  flex: 1;
+  font-size: 13px;
+  color: var(--dim);
+}
+.player-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 6px;
+}
+.gen-dock2 {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .studio2 {
+    padding: 16px 16px 32px;
+  }
+  .studio2-head {
+    padding: 22px 20px;
+  }
+}
+@media (max-width: 720px) {
+  .ctl-row .pill-select {
+    flex: 1 1 calc(50% - 5px);
+  }
+  .ctl-row .gen-circle {
+    display: none;
+  }
+  .gen-dock2 {
+    display: block;
+    position: sticky;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    z-index: 30;
+    margin: 0 -16px;
+    padding: 10px 16px;
+    background: linear-gradient(to top, var(--bg) 70%, transparent);
+  }
+  .player-bar {
+    border-radius: 22px;
+    flex-wrap: wrap;
+  }
+  .player-bar .wave {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+/* Feature list from the board (African & Global Voices, …). */
+.features {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+}
+.feature > svg {
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+[data-theme="light"] .feature > svg {
+  color: var(--violet);
+}
+@media (max-width: 1023px) {
+  .features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Hero art: ribbons + optional photo + floating demo card. */
+.hero-art {
+  position: relative;
+  min-height: 480px;
+  border-radius: 32px;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(120% 80% at 70% 30%, var(--surface-3), var(--surface) 60%);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: flex-end;
+  padding: 20px;
+}
+.hero-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  z-index: 1;
+  -webkit-mask: linear-gradient(180deg, #000 45%, transparent 85%);
+  mask: linear-gradient(180deg, #000 45%, transparent 85%);
+}
+.hero-art .demo {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  backdrop-filter: blur(16px) saturate(1.3);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  animation: floatY 6s var(--ease-in-out) infinite alternate;
+}
+@keyframes floatY {
+  to {
+    transform: translateY(-8px);
+  }
+}
+.tagline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  align-self: flex-start;
+}
+[data-theme="light"] .tagline-pill {
+  color: var(--violet);
+  border-color: var(--violet);
+}
+/* Full-bleed ribbon band between landing sections. */
+.ribbon-band {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.ribbon-band .ribbon-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  text-align: center;
+  padding: 0 20px;
+}
+
+@media (max-width: 720px) {
+  .studio2-head .ribbons {
+    left: 52%;
+    top: -40%;
+    opacity: 0.7;
+  }
+}
+
+/* Light mode: a darker gradient keeps gradient text readable on porcelain. */
+[data-theme="light"] .grad-text {
+  background-image: linear-gradient(90deg, #6a3fa8 0%, #b0309e 45%, #d9442f 100%);
+}
+/* Auth panel: ribbons flow through the lower half, behind the player card, not the headline. */
+.auth-visual .auth-ribbons {
+  top: 42%;
+}

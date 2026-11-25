@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 // Optimistic redirects from cookie presence only. Pages and APIs still verify the session.
-const APP = ["/studio", "/voices", "/history", "/account"];
+const APP = ["/studio", "/voices", "/history", "/plans", "/account"];
 const AUTH = ["/login", "/signup"];
 
 export function proxy(request: NextRequest) {
@@ -19,5 +19,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/studio/:path*", "/voices/:path*", "/history/:path*", "/account/:path*", "/login", "/signup"],
+  matcher: ["/studio/:path*", "/voices/:path*", "/history/:path*", "/plans/:path*", "/account/:path*", "/login", "/signup"],
 };

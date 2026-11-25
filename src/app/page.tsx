@@ -1,12 +1,20 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/Icon";
-import { Footer, HeroDemo, MarketingNav, PricingCards, VoiceShowcase } from "@/components/marketing";
+import { Ribbons } from "@/components/brand";
+import { Footer, HeroDemo, HeroPhoto, MarketingNav, PricingCards, VoiceShowcase } from "@/components/marketing";
 import { Reveal, Words } from "@/components/motion";
 import { PLANS } from "@/lib/plans";
 import { currentUser } from "@/lib/session";
 import { listVoices } from "@/lib/voices";
 
 export const dynamic = "force-dynamic";
+
+const FEATURES: { icon: IconName; title: string; body: string }[] = [
+  { icon: "globe", title: "African & Global Voices", body: "Nigerian, Yorùbá, Hausa and international accents." },
+  { icon: "bolt", title: "Expressive Technology", body: "Speed, style and pauses that sound intended." },
+  { icon: "cubes", title: "Expandable Ecosystem", body: "MP3, WAV and a developer API on the way." },
+  { icon: "people", title: "For Everyone", body: "Creators, churches, schools, radio and teams." },
+];
 
 const USES: { icon: IconName; title: string; body: string }[] = [
   { icon: "video", title: "Video voiceovers", body: "YouTube, Reels and TikTok in a voice your audience trusts." },
@@ -28,30 +36,48 @@ export default async function Landing() {
           <span className="hero-glow" aria-hidden="true" />
           <section className="hero">
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-              <div className="eyebrow rise">Nigerian · Yorùbá · Hausa · and more</div>
+              <span className="tagline-pill rise">Every voice deserves to be heard.</span>
               <h1 className="display hero-h1">
-                <Words text="Voiceovers that sound like" />
-                <span className="accent">
-                  <Words text="home." offset={4} />
+                <Words text="Turn text into" />
+                <span className="citron">
+                  <Words text="powerful" offset={3} />
                 </span>
+                <Words text="speech." offset={4} />
               </h1>
               <p className="muted rise" style={{ ["--d" as string]: 4, fontSize: 18, maxWidth: 520 } as React.CSSProperties}>
-                Paste your script, preview voices that sound like your audience, and download studio-quality audio in seconds. Built for creators, churches, schools and radio.
+                Create, customise and integrate natural-sounding voices in African languages and beyond. Nigerian English, Yorùbá, Hausa and global voices — studio-quality audio in seconds.
               </p>
               <div className="rise" style={{ ["--d" as string]: 5, display: "flex", gap: 12, flexWrap: "wrap" } as React.CSSProperties}>
                 <Link href={user ? "/studio" : "/signup"} className="btn btn-primary btn-lg">
-                  {user ? "Open the studio" : "Start free — no card"} <Icon name="arrowRight" size={18} />
+                  {user ? "Open the studio" : "Get Started"} <Icon name="arrowRight" size={18} />
                 </Link>
                 <Link href="#voices" className="btn btn-ghost btn-lg">
                   Listen to voices
                 </Link>
               </div>
               <div className="dim rise" style={{ ["--d" as string]: 6, fontSize: 13 } as React.CSSProperties}>
-                {PLANS.FREE.allowance.toLocaleString()} free characters every month · Sign up with email or phone
+                {PLANS.FREE.allowance.toLocaleString()} free characters every month · A Maekandex product
               </div>
             </div>
-            <HeroDemo voices={voices} />
+            <div className="hero-art rise" style={{ ["--d" as string]: 2 } as React.CSSProperties}>
+              <Ribbons />
+              <HeroPhoto />
+              <HeroDemo voices={voices} />
+            </div>
           </section>
+          <div className="features" style={{ paddingBottom: "clamp(32px, 5vw, 56px)" }}>
+            {FEATURES.map((f, i) => (
+              <Reveal key={f.title} d={i} className="card feature">
+                <Icon name={f.icon} size={26} />
+                <div>
+                  <b style={{ display: "block" }}>{f.title}</b>
+                  <span className="muted" style={{ fontSize: 13 }}>
+                    {f.body}
+                  </span>
+                </div>
+              </Reveal>
+            ))}
+          </div>
         </div>
 
         {/* Languages strip */}

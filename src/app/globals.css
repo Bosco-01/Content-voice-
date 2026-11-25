@@ -1,69 +1,78 @@
-/* ContentVoice — Direction A "Midnight Amber", built out.
-   Tokens: dark (default) + light. Theme is set on <html data-theme> before first paint. */
+/* ContentVoice brand (Maekandex brand board): Deep Aubergine #25182F · Electric Citron #D9F36A ·
+   Signal Coral #FF705E · Warm Porcelain #F5F0E8 · Soft Orchid #A99ABF. Space Grotesk + DM Sans.
+   Theme is set on <html data-theme> before first paint. */
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0c0e12;
-  --bg-2: #0f1218;
-  --surface: #12151c;
-  --surface-2: #171c26;
-  --surface-3: #1d2330;
-  --line: #232937;
-  --line-2: #2e3644;
-  --text: #f3f4f7;
-  --text-2: #d5d9e1;
-  --muted: #8f98a8;
-  --dim: #778194;
-  --accent: #ffb547;
-  --accent-2: #ffcf7f;
-  --accent-text: #ffb547;
-  --on-accent: #14110b;
-  --accent-soft: rgba(255, 181, 71, 0.12);
-  --accent-glow: rgba(255, 181, 71, 0.45);
+  --bg: #1a1022;
+  --bg-2: #1f1429;
+  --surface: #25182f;
+  --surface-2: #2e2039;
+  --surface-3: #3a2a47;
+  --line: #3a2b47;
+  --line-2: #4a3859;
+  --text: #f5f0e8;
+  --text-2: #e4dcea;
+  --muted: #b3a6c4;
+  --dim: #9a8bb0;
+  --accent: #d9f36a;
+  --accent-2: #e8ff8f;
+  --accent-text: #d9f36a;
+  --on-accent: #1a1022;
+  --accent-soft: rgba(217, 243, 106, 0.12);
+  --accent-glow: rgba(217, 243, 106, 0.42);
+  --coral: #ff705e;
+  --orchid: #a99abf;
+  --violet: #8b5cf6;
   --ok: #6ee7b7;
   --ok-soft: rgba(110, 231, 183, 0.12);
   --danger: #ff8a7a;
-  --danger-soft: rgba(255, 138, 122, 0.12);
-  --scrim: rgba(5, 6, 9, 0.62);
-  --glass: rgba(12, 14, 18, 0.78);
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.7);
-  --shadow-2: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+  --danger-soft: rgba(255, 112, 94, 0.14);
+  --scrim: rgba(10, 5, 14, 0.66);
+  --glass: rgba(26, 16, 34, 0.78);
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 14px 36px -20px rgba(0, 0, 0, 0.75);
+  --shadow-2: 0 30px 80px -30px rgba(0, 0, 0, 0.85);
   --grain-opacity: 0.05;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f5f1;
-  --bg-2: #fbfaf7;
+  --bg: #f5f0e8;
+  --bg-2: #faf6f0;
   --surface: #ffffff;
-  --surface-2: #f2f1ec;
-  --surface-3: #e9e7e0;
-  --line: #e5e2d9;
-  --line-2: #d4d0c4;
-  --text: #14161b;
-  --text-2: #2e323b;
-  --muted: #5a606b;
-  --dim: #686e79;
-  --accent: #ffb547;
-  --accent-2: #ffc96b;
-  --accent-text: #9c5800;
-  --on-accent: #14110b;
-  --accent-soft: rgba(255, 181, 71, 0.18);
-  --accent-glow: rgba(240, 160, 40, 0.38);
+  --surface-2: #f3ede4;
+  --surface-3: #e9e1d6;
+  --line: #e6ddd1;
+  --line-2: #d5c9ba;
+  --text: #25182f;
+  --text-2: #3b2d47;
+  --muted: #63566f;
+  --dim: #716579;
+  --accent: #d9f36a;
+  --accent-2: #e8ff8f;
+  --accent-text: #6a3fa8;
+  --on-accent: #25182f;
+  --accent-soft: rgba(106, 63, 168, 0.1);
+  --accent-glow: rgba(160, 190, 40, 0.42);
+  --coral: #e5533f;
+  --orchid: #7d6b99;
+  --violet: #6a3fa8;
   --ok: #0f7b55;
   --ok-soft: rgba(15, 123, 85, 0.1);
   --danger: #c2412d;
   --danger-soft: rgba(194, 65, 45, 0.08);
-  --scrim: rgba(20, 22, 27, 0.4);
-  --glass: rgba(246, 245, 241, 0.82);
-  --shadow-1: 0 1px 2px rgba(20, 22, 27, 0.04), 0 10px 30px -16px rgba(20, 22, 27, 0.16);
-  --shadow-2: 0 30px 70px -30px rgba(20, 22, 27, 0.28);
+  --scrim: rgba(37, 24, 47, 0.42);
+  --glass: rgba(245, 240, 232, 0.84);
+  --shadow-1: 0 1px 2px rgba(37, 24, 47, 0.05), 0 12px 32px -18px rgba(37, 24, 47, 0.2);
+  --shadow-2: 0 30px 70px -30px rgba(37, 24, 47, 0.3);
   --grain-opacity: 0.035;
 }
 
 :root {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* The wave in the logo: citron → coral → magenta → violet. */
+  --grad: linear-gradient(90deg, #d9f36a 0%, #ff9a4d 32%, #ff705e 48%, #d946c4 72%, #8b5cf6 100%);
+  --font-sans: var(--font-dm), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: var(--font-grotesk), var(--font-sans);
   --r-sm: 10px;
   --r: 14px;
@@ -224,7 +233,7 @@ svg {
   gap: 8px;
   min-height: 46px;
   padding: 0 20px;
-  border-radius: var(--r);
+  border-radius: 999px;
   font-weight: 600;
   white-space: nowrap;
   isolation: isolate;
@@ -1641,6 +1650,7 @@ svg {
   gap: 22px;
 }
 .auth-visual {
+  isolation: isolate;
   position: relative;
   overflow: hidden;
   background: var(--bg-2);
@@ -1811,6 +1821,7 @@ svg {
     grid-template-columns: minmax(0, 1fr);
   }
   .auth-visual {
+  isolation: isolate;
     display: none;
   }
   .grid-3 {

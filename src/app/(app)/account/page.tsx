@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/session";
 import { getUsage } from "@/lib/usage";
 import { AccountClient } from "./AccountClient";
 
-export const metadata: Metadata = { title: "Account" };
+export const metadata: Metadata = { title: "Settings" };
 
 export default async function AccountPage() {
   const user = await currentUser();

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/track";
 import { Brand } from "./AppShell";
+import { gradAt, Ribbons } from "./brand";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./theme";
 
@@ -336,26 +337,27 @@ function Spinner() {
 function AuthVisual() {
   return (
     <aside className="auth-visual" aria-hidden="true">
-      <span className="hero-glow" style={{ right: -200, top: 120 }} />
-      <div className="eyebrow">Your first voiceover</div>
-      <div className="orb is-live" style={{ height: 320 }}>
-        <span className="orb-ring" style={{ width: 230, height: 230 }} />
-        <span className="orb-ring" style={{ width: 230, height: 230 }} />
-        <span className="orb-ring" style={{ width: 230, height: 230 }} />
-        <div className="orb-core" style={{ width: 180, height: 180 }}>
-          <div className="display" style={{ fontSize: 30 }}>
-            Amina
-          </div>
-          <div className="muted" style={{ fontSize: 13 }}>
-            Hausa · Warm
-          </div>
-        </div>
+      <Ribbons className="auth-ribbons" />
+      <div style={{ position: "relative", zIndex: 1 }}>
+        <span className="tagline-pill">A Maekandex product</span>
       </div>
-      <div className="card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
-        <p style={{ fontSize: 17, lineHeight: 1.55 }}>“Paste a script and hear it in a local voice in under a minute.”</p>
-        <div className="eq is-idle" style={{ height: 34 }}>
-          {Array.from({ length: 28 }, (_, i) => (
-            <i key={i} style={{ height: `${Math.round(30 + Math.abs(Math.sin(i * 0.6)) * 70)}%`, background: "var(--accent)", ["--i" as string]: String(i) } as React.CSSProperties} />
+      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
+        <h2 className="display" style={{ fontSize: "clamp(40px, 4.4vw, 64px)", lineHeight: 1 }}>
+          Your voice.
+          <br />
+          <span className="grad-text">Our technology.</span>
+        </h2>
+        <p className="muted" style={{ fontSize: 17, maxWidth: 420 }}>
+          Expressive voices in Nigerian English, Yorùbá, Hausa and more. Every voice deserves to be heard.
+        </p>
+      </div>
+      <div className="card" style={{ position: "relative", zIndex: 1, padding: 18, display: "flex", alignItems: "center", gap: 14, backdropFilter: "blur(14px)", background: "color-mix(in srgb, var(--surface) 80%, transparent)" }}>
+        <span className="gen-circle is-ready" style={{ width: 48, height: 48, flexBasis: 48, margin: 0 }}>
+          <Icon name="play" size={20} />
+        </span>
+        <div className="eq is-idle" style={{ height: 34, flex: 1 }}>
+          {Array.from({ length: 30 }, (_, i) => (
+            <i key={i} style={{ height: `${Math.round(30 + Math.abs(Math.sin(i * 0.6)) * 70)}%`, background: gradAt(i / 29), ["--i" as string]: String(i) } as React.CSSProperties} />
           ))}
         </div>
       </div>

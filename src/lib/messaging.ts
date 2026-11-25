@@ -65,18 +65,18 @@ export async function sendSms(phone: string, message: string) {
 
 /** Branded, inline-styled email shell (email clients ignore stylesheets). */
 export function emailShell(title: string, bodyHtml: string) {
-  return `<!doctype html><html><body style="margin:0;background:#F4F4F1;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#12141A;">
+  return `<!doctype html><html><body style="margin:0;background:#F5F0E8;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#25182F;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
 <table role="presentation" width="100%" style="max-width:480px;background:#FFFFFF;border-radius:20px;overflow:hidden;" cellspacing="0" cellpadding="0">
-<tr><td style="background:#0C0E12;padding:20px 26px;font:700 20px Arial,sans-serif;color:#F3F4F7;letter-spacing:-0.5px;">Content<span style="color:#FFB547;">Voice</span></td></tr>
+<tr><td style="background:#25182F;padding:20px 26px;font:700 20px Arial,sans-serif;color:#F5F0E8;letter-spacing:-0.5px;">Content<span style="color:#D9F36A;">Voice</span><div style="font:12px Arial,sans-serif;color:#A99ABF;letter-spacing:0;margin-top:4px;">Every voice deserves to be heard.</div></td></tr><tr><td style="height:4px;background:linear-gradient(90deg,#D9F36A,#FF705E,#D946C4,#8B5CF6);font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:26px;">
 <h1 style="margin:0 0 12px;font:700 22px/1.25 Arial,sans-serif;letter-spacing:-0.4px;">${title}</h1>
 <div style="font:15px/1.6 Arial,sans-serif;color:#3E4450;">${bodyHtml}</div>
 </td></tr>
-<tr><td style="padding:14px 26px;background:#F4F4F1;font:12px/1.5 Arial,sans-serif;color:#6B7080;">ContentVoice · a Maekandex product</td></tr>
+<tr><td style="padding:14px 26px;background:#F5F0E8;font:12px/1.5 Arial,sans-serif;color:#63566F;">ContentVoice · a Maekandex product</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
 export function emailButton(href: string, label: string) {
-  return `<p style="margin:22px 0;"><a href="${href}" style="display:inline-block;background:#FFB547;color:#0C0E12;font:700 15px Arial,sans-serif;text-decoration:none;padding:13px 22px;border-radius:12px;">${label}</a></p>`;
+  return `<p style="margin:22px 0;"><a href="${href}" style="display:inline-block;background:#D9F36A;color:#25182F;font:700 15px Arial,sans-serif;text-decoration:none;padding:13px 24px;border-radius:999px;">${label}</a></p>`;
 }

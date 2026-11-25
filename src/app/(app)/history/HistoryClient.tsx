@@ -75,7 +75,7 @@ export function HistoryClient({ clips: initial, locked, wav, keepDays }: { clips
               Creator keeps your audio for 90 days, with WAV downloads and commercial rights.
             </p>
           </div>
-          <Link href="/pricing" className="btn btn-primary" onClick={() => track("upgrade_click", { from: "history" })}>
+          <Link href="/plans" className="btn btn-primary" onClick={() => track("upgrade_click", { from: "history" })}>
             See plans
           </Link>
         </div>

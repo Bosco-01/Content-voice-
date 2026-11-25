@@ -149,6 +149,40 @@ const P: Record<string, React.ReactNode> = {
       <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
     </>
   ),
+  card: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="M3 10h18M7 15h3" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2.8v2.4M12 18.8v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+    </>
+  ),
+  bolt: <path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z" />,
+  cubes: (
+    <>
+      <path d="m12 3 4 2.3v4.6L12 12.2 8 9.9V5.3Z" />
+      <path d="m8 12.2 4 2.3v4.6l-4 2.3-4-2.3v-4.6ZM16 12.2l4 2.3v4.6l-4 2.3-4-2.3" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 20a6 6 0 0 1 12 0" />
+      <circle cx="17" cy="9" r="2.4" />
+      <path d="M15.5 14.2A5 5 0 0 1 21 19" />
+    </>
+  ),
+  code: <path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15" />,
   alert: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -188,15 +222,5 @@ export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: numb
     >
       {P[name]}
     </svg>
-  );
-}
-
-export function BrandMark({ size = 30 }: { size?: number }) {
-  return (
-    <span className="brand-mark" style={{ width: size, height: size, flexBasis: size }} aria-hidden="true">
-      <svg width={size * 0.6} height={size * 0.6} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
-        <path d="M5 10v4M9.5 6.5v11M14 9v6M18.5 7.5v9" />
-      </svg>
-    </span>
   );
 }

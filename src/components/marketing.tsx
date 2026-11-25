@@ -13,6 +13,23 @@ import { useToast } from "./toast";
 import { Eq, PlayButton } from "./voice";
 import { Waveform } from "./Waveform";
 
+/**
+ * Campaign photo for the hero (brand board: woman in an orange/purple headwrap).
+ * Drop the image at public/hero.jpg; until then the ribbons carry the hero on their own.
+ */
+export function HeroPhoto() {
+  const [ok, setOk] = useState(false);
+  // Probe first, so a missing file never shows a broken-image icon.
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setOk(true);
+    img.src = "/hero.jpg";
+  }, []);
+  if (!ok) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="hero-photo rise" src="/hero.jpg" alt="" />;
+}
+
 export function MarketingNav({ signedIn }: { signedIn: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -119,7 +136,7 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <PlayButton id={id} src={v.sampleUrl} label={`${v.name} demo`} size="lg" onPlay={() => track("hero_demo_played", { voice: v.slug })} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Waveform peaks={peaks} progress={progress} playing={mine && a.playing} height={48} drawKey={v.slug} onSeek={(f) => a.seek(id, v.sampleUrl, f)} label="Seek in demo" />
+          <Waveform peaks={peaks} progress={progress} playing={mine && a.playing} height={48} bars={56} gradient drawKey={v.slug} onSeek={(f) => a.seek(id, v.sampleUrl, f)} label="Seek in demo" />
         </div>
       </div>
       <div className="muted" style={{ fontSize: 13, display: "flex", justifyContent: "space-between" }}>

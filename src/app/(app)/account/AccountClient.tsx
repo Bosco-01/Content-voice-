@@ -39,8 +39,8 @@ export function AccountClient({ who, plan, usage, payments }: { who: { email: st
   return (
     <div className="editor" style={{ maxWidth: 860 }}>
       <header className="rise" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="eyebrow">Account</div>
-        <h1 className="display h1">Plan & settings</h1>
+        <div className="eyebrow">Settings</div>
+        <h1 className="display h1">Settings</h1>
       </header>
 
       <section className="card rise" style={{ ["--d" as string]: 1, padding: 24, display: "flex", flexDirection: "column", gap: 18 } as React.CSSProperties}>
@@ -60,7 +60,7 @@ export function AccountClient({ who, plan, usage, payments }: { who: { email: st
             )}
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link href="/pricing" className="btn btn-primary">
+            <Link href="/plans" className="btn btn-primary">
               {paid ? "Renew or change plan" : "Upgrade"}
             </Link>
             {paid && (

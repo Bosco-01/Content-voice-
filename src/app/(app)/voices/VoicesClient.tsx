@@ -44,7 +44,7 @@ export function VoicesClient({ voices: initial, premiumOk }: { voices: VoiceDTO[
               locked={v.premium && !premiumOk}
               onSelect={() => {
                 if (v.premium && !premiumOk) {
-                  toast(`${v.name} is a premium voice.`, "info", { label: "See plans", href: "/pricing" });
+                  toast(`${v.name} is a premium voice.`, "info", { label: "See plans", href: "/plans" });
                   return;
                 }
                 localStorage.setItem("cv-voice", v.slug);

@@ -5,7 +5,7 @@ import { currentUser } from "@/lib/session";
 import { listVoices } from "@/lib/voices";
 import { VoicesClient } from "./VoicesClient";
 
-export const metadata: Metadata = { title: "Voice library" };
+export const metadata: Metadata = { title: "Library" };
 
 export default async function VoicesPage() {
   const user = await currentUser();

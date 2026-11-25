@@ -4,3 +4,4 @@ Disallow: /studio
 Disallow: /history
 Disallow: /account
 Disallow: /api/
+Disallow: /plans
