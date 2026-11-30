@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#D9F36A"/>
-      <stop offset="0.32" stop-color="#FF9A4D"/>
-      <stop offset="0.5" stop-color="#FF705E"/>
-      <stop offset="0.74" stop-color="#D946C4"/>
-      <stop offset="1" stop-color="#8B5CF6"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="15" fill="#25182F"/>
-  <path d="M9 37 C 15 37, 17 21, 23 21 S 31 45, 37 45 S 45 23, 51 23 S 56 33, 57 33" fill="none" stroke="url(#g)" stroke-width="6.5" stroke-linecap="round"/>
+<defs>
+  <linearGradient id="cv-fill" x1="0" y1="0" x2="120" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#D4F03C"/><stop offset="0.2" stop-color="#CFEA3A"/><stop offset="0.36" stop-color="#FFB21F"/><stop offset="0.5" stop-color="#FF6D1F"/><stop offset="0.68" stop-color="#E2389F"/><stop offset="0.86" stop-color="#AD3CF0"/><stop offset="1" stop-color="#8E44F5"/></linearGradient>
+  <linearGradient id="cv-gloss" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="0.42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1a0b24" stop-opacity="0.32"/>
+  </linearGradient></defs>
+<rect width="64" height="64" rx="15" fill="#25182F"/>
+<g transform="translate(5 19.5) scale(0.4500)">
+  <path d="M0 29 C6 24, 16 13, 27 13 C34 13, 37 27, 44 29 C52 31, 60 1, 70 1 C78 1, 84 20, 92 24 C99 27, 104 12, 110 12 C114 12, 118 18, 120 25 C116 22, 112 21, 108 23 C102 26, 99 38, 91 38 C84 38, 80 12, 71 11 C62 10, 54 45, 41 45 C33 45, 30 27, 24 27 C14 27, 6 30, 0 29 Z" fill="url(#cv-fill)"></path>
+  <path d="M0 29 C6 24, 16 13, 27 13 C34 13, 37 27, 44 29 C52 31, 60 1, 70 1 C78 1, 84 20, 92 24 C99 27, 104 12, 110 12 C114 12, 118 18, 120 25 C116 22, 112 21, 108 23 C102 26, 99 38, 91 38 C84 38, 80 12, 71 11 C62 10, 54 45, 41 45 C33 45, 30 27, 24 27 C14 27, 6 30, 0 29 Z" fill="url(#cv-gloss)"></path></g>
 </svg>

@@ -40,31 +40,6 @@ function GradDefs({ id }: { id: string }) {
   );
 }
 
-/** The logo mark: one ribbon-like sine wave in the brand gradient. */
-export function WaveMark({ size = 34, mono = false }: { size?: number; mono?: boolean }) {
-  const id = useId().replace(/:/g, "");
-  return (
-    <svg width={size * 1.5} height={size} viewBox="0 0 72 48" aria-hidden="true" focusable="false" className="wave-mark">
-      <GradDefs id={id} />
-      <path
-        d="M4 30 C 12 30, 14 10, 22 10 S 32 40, 40 40 S 50 12, 58 12 S 66 26, 68 26"
-        fill="none"
-        stroke={mono ? "currentColor" : `url(#${id})`}
-        strokeWidth="7.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M8 34 C 15 34, 17 16, 24 16 S 33 44, 41 44 S 51 18, 58 18"
-        fill="none"
-        stroke={mono ? "currentColor" : `url(#${id})`}
-        strokeOpacity="0.38"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 /**
  * Flowing gradient ribbons — the brand board's signature visual. Several translucent
  * sine bands drift and undulate on a loop (pure CSS + SVG, no JS).

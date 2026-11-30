@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/track";
 import { Brand } from "./AppShell";
 import { gradAt, Ribbons } from "./brand";
+import { Logo } from "./Logo";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./theme";
 
@@ -339,7 +340,10 @@ function AuthVisual() {
     <aside className="auth-visual" aria-hidden="true">
       <Ribbons className="auth-ribbons" />
       <div style={{ position: "relative", zIndex: 1 }}>
-        <span className="tagline-pill">A Maekandex product</span>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>
+          <Logo size={40} intro reactive />
+          <span className="tagline-pill">A Maekandex product</span>
+        </div>
       </div>
       <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
         <h2 className="display" style={{ fontSize: "clamp(40px, 4.4vw, 64px)", lineHeight: 1 }}>

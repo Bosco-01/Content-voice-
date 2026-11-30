@@ -477,3 +477,96 @@ button.pill-select {
 .auth-visual .auth-ribbons {
   top: 42%;
 }
+
+/* ───────── Official logo (ribbon + wordmark) ───────── */
+:root,
+[data-theme="dark"] {
+  --logo-content: #f5f0e8;
+  --logo-voice: #d4f03c;
+}
+[data-theme="light"] {
+  --logo-content: #25182f;
+  --logo-voice: #5f7f00;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--logo-size, 26px) * 0.32);
+  line-height: 1;
+}
+.logo-word {
+  font-family: var(--font-logo), var(--font-display);
+  font-weight: 600;
+  font-size: calc(var(--logo-size, 26px) * 0.78);
+  letter-spacing: -0.02em;
+  color: var(--logo-content);
+  white-space: nowrap;
+}
+.logo-word b {
+  font-weight: 600;
+  color: var(--logo-voice);
+}
+.logo-stacked {
+  flex-direction: column;
+  gap: calc(var(--logo-size, 26px) * 0.4);
+}
+.logo-stacked .logo-word {
+  font-size: calc(var(--logo-size, 26px) * 1.15);
+}
+.logo-mark {
+  overflow: visible;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 6px 14px rgba(226, 56, 159, 0.22));
+  transition: filter 400ms ease, transform 500ms var(--spring);
+}
+.logo-mark.is-surging {
+  filter: drop-shadow(0 6px 18px rgba(212, 240, 60, 0.45));
+}
+a:hover > .logo .logo-mark,
+.brand:hover .logo-mark {
+  transform: translateY(-1px) scale(1.04);
+}
+[data-theme="light"] .logo-mark {
+  filter: drop-shadow(0 6px 12px rgba(155, 59, 240, 0.18));
+}
+
+/* Loading screen: the ribbon ripples while the wordmark shimmers. */
+.loader-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.loader-logo .logo-word {
+  background: linear-gradient(90deg, var(--logo-content) 0%, var(--logo-content) 40%, var(--logo-voice) 50%, var(--logo-content) 60%, var(--logo-content) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: wordShimmer 2.4s linear infinite;
+}
+.loader-logo .logo-word b {
+  color: var(--logo-voice);
+  -webkit-text-fill-color: var(--logo-voice);
+}
+@keyframes wordShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+/* The ribbon draws itself in from left to right. */
+.logo-intro {
+  animation: logoDraw 1.1s var(--ease-out) 0.1s both;
+}
+/* Negative insets leave room for the glow, so it isn't trimmed into a box. */
+@keyframes logoDraw {
+  from {
+    clip-path: inset(-40% 100% -40% -10%);
+  }
+  to {
+    clip-path: inset(-40% -10% -40% -10%);
+  }
+}

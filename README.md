@@ -15,6 +15,12 @@ One Next.js 16 app — the website **and** its backend (API routes in `src/app/a
 - **Pricing** — Free / Creator (monthly or annual, Nomba checkout) / Business (contact). Plans don't auto-renew; a daily job emails a reminder 3 days before the end.
 - **Analytics** — preview played, voice selected, generate clicked, download, errors, sign-in/up, upgrade clicks → `Event` table.
 
+## Logo
+
+The official ContentVoice logo (ribbon wave + wordmark) is redrawn as vector geometry in `src/lib/logo.ts` and rendered by `src/components/Logo.tsx` — it ripples like a sound wave, a shine sweeps across it, it draws in on load, and it surges while audio plays.
+
+Static files for anyone who needs the logo live in `public/brand/` (dark, light, on-aubergine and horizontal lockups, the mark alone, and an animated mark). The favicon is `src/app/icon.svg`. Regenerate all of them after changing the geometry: `npx tsx scripts/logo-assets.ts`.
+
 ## Voice engines
 
 Each voice row names its engine (`azure` | `elevenlabs`) and the provider's voice id.

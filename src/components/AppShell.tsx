@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { WaveMark } from "./brand";
+import { Logo } from "./Logo";
 import { Icon, type IconName } from "./Icon";
 import { ThemeToggle } from "./theme";
 import { UsageMeter, type UsageView } from "./UsageMeter";
@@ -15,13 +15,10 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/account", label: "Settings", icon: "settings" },
 ];
 
-export function Brand({ href = "/", size = 22 }: { href?: string; size?: number }) {
+export function Brand({ href = "/", size = 24 }: { href?: string; size?: number }) {
   return (
     <Link href={href} className="brand" aria-label="ContentVoice home">
-      <WaveMark size={size} />
-      <span>
-        Content<b>Voice</b>
-      </span>
+      <Logo size={size} intro reactive />
     </Link>
   );
 }

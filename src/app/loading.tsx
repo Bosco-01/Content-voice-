@@ -1,15 +1,13 @@
-/** Custom loading screen: an equaliser that rises and falls in a wave. */
+import { Logo } from "@/components/Logo";
+
+/** Custom loading screen: the logo ribbon ripples while the wordmark shimmers. */
 export default function Loading() {
   return (
     <div className="loader" role="status" aria-label="Loading">
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
-        <div className="loader-bars" aria-hidden="true">
-          {Array.from({ length: 7 }, (_, i) => (
-            <i key={i} style={{ ["--i" as string]: i } as React.CSSProperties} />
-          ))}
-        </div>
-        <span className="dim" style={{ fontSize: 13, letterSpacing: "0.14em", textTransform: "uppercase" }}>
-          Tuning voices
+      <div className="loader-logo">
+        <Logo size={34} stacked intro />
+        <span className="dim" style={{ fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase" }}>
+          Every voice deserves to be heard
         </span>
       </div>
     </div>
