@@ -1,18 +1,29 @@
 # ContentVoice
 
-Text to speech with Nigerian, Yorùbá and Hausa voices — the next version of contentvoice.maekandex.com (PRD "ContentVoice Studio", Nov 2026).
+Text to speech in Nigerian English and 12 more accents, plus your own cloned voice — the next version of contentvoice.maekandex.com (PRD "ContentVoice Studio", Nov 2026).
 
 Design: Direction A "Midnight Amber" from the design canvas, built out with light and dark themes.
 
 ## What's here
 
-One Next.js 16 app — the website **and** its backend (API routes in `src/app/api`, server logic in `src/lib`) — with Postgres via Prisma and audio in Vercel Blob (or a local folder).
+One Next.js 16 app — the website plus a thin server layer (API routes in `src/app/api`, server logic in `src/lib`) — in front of the **ContentVoice backend** at `https://contentapi.lenhub.net`.
 
-- **Landing** — hero demo that plays with no input (word-by-word highlight), use cases, voice library with previews, how it works, pricing, plain-language licence.
-- **Sign up / log in** — email + password, or phone + SMS code (Lenhub). Password reset by email. A script typed before signing up is kept.
-- **Studio** — script box (20,000 chars, counter, time estimate, "Try sample text", pause markers on paid plans), voice cards with samples, favourites, filters (language/accent, gender, age, style, search) in a bottom sheet on phones, speed slider, style presets (paid), Generate with live progress, in-page player with a seekable waveform drawn from the real audio, MP3 download (WAV on paid plans), allowance beside Generate. Ctrl/Cmd+Enter generates; Space plays.
-- **Voice library**, **History** (paid; replay, re-download, reuse script, delete, search), **Account** (plan, renewal date, cancel/undo, receipts, theme).
-- **Pricing** — Free / Creator (monthly or annual, Nomba checkout) / Business (contact). Plans don't auto-renew; a daily job emails a reminder 3 days before the end.
+**Who owns what**
+
+| ContentVoice backend (contentapi.lenhub.net) | This app (Postgres via Prisma + Vercel Blob) |
+|---|---|
+| Accounts, sign-in, password reset codes | A local user row linked by `backendId` |
+| Plans, token balance, payments, ledger | Clip history, favourites, analytics events |
+| Speech generation (Google TTS accents, cloned voice), voice profiles, API keys | The voice catalogue and stored audio files |
+
+All backend calls go through `src/lib/cvapi.ts`, on the server only. The backend's access token sits inside our signed, httpOnly `cv_session` cookie and never reaches browser scripts. **The token lasts 1 hour and the backend has no refresh endpoint yet, so people sign in again after an hour.** Once the backend adds refresh, renew the token in `src/lib/session.ts`.
+
+- **Landing** — hero demo, use cases, voice library with previews, how it works, pricing, plain-language licence.
+- **Sign up / log in** — email + password against the backend. Password reset sends a code by email (backend), entered on `/reset`. A script typed before signing up is kept.
+- **Studio** — script box (word counter against the plan's per-generation limit, token estimate, time estimate, "Try sample text"), voice cards with samples, favourites, accent filter, speed (Google voices: normal/slow; your voice: 1 / 0.95 / 0.75), style for your own voice (natural / calm / energetic), Generate with live progress, player with a seekable waveform, download, token balance. Ctrl/Cmd+Enter generates; Space plays.
+- **Voice library** — the accents plus **My voice**: record ~20 s in the browser (or upload a file) to set up cloning.
+- **History** (paid; replay, re-download, reuse script, delete, search). **Settings** — plan, token balance, token history (ledger), payments, change password, developer API key (make / turn off; shown once), theme.
+- **Plans** — read from the backend. The backend only offers its **demo** checkout today, so choosing a paid plan completes immediately; when a real payment provider is added and the backend returns a checkout URL, the browser goes there instead.
 - **Analytics** — preview played, voice selected, generate clicked, download, errors, sign-in/up, upgrade clicks → `Event` table.
 
 ## Logo
@@ -21,19 +32,16 @@ The official ContentVoice logo (ribbon wave + wordmark) is redrawn as vector geo
 
 Static files for anyone who needs the logo live in `public/brand/` (dark, light, on-aubergine and horizontal lockups, the mark alone, and an animated mark). The favicon is `src/app/icon.svg`. Regenerate all of them after changing the geometry: `npx tsx scripts/logo-assets.ts`.
 
-## Voice engines
+## Voices
 
-Each voice row names its engine (`azure` | `elevenlabs`) and the provider's voice id.
+`prisma/seed.ts` holds the catalogue (re-runnable; it switches off voices that aren't listed, so old clips keep their voice names):
 
-| Engine | Voices | Keys |
-|---|---|---|
-| Azure Speech | Nigerian English (en-NG Ezinne/Abeo), British, American, South African, French | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
-| ElevenLabs | Yorùbá, Hausa, accented English, premium voices | `ELEVENLABS_API_KEY` + `ELEVENLABS_VOICE_MAP` (`{"kemi":"<id>",…}`) |
-| Demo | Everything, when keys are missing in development | none |
+- **13 Google TTS accents** — `engine: "gtts"`, `engineVoice` = Google's accent domain (`com.ng` Nigerian first, then Ghanaian, South African, British, American, …). Google has one voice per accent, so each is named after a city.
+- **My voice** — `engine: "clone"`, the user's cloned voice. Usable once their voice profile is ready and their plan has `clone_enabled`.
 
-The **demo engine** is not speech: it synthesises a babble that follows the script's rhythm, so the whole product can be used before keys exist. The studio shows a banner and clips carry a "Demo engine" badge while it's in use. In production a voice without keys shows "Coming soon" and can't be generated.
+Voice samples are generated once through the backend with a service API key (`CONTENTVOICE_SAMPLE_API_KEY`, a developer key from any backend account with tokens), then stored and served from our storage. Without that key, sample buttons return 404.
 
-Speed, styles, `[pause]` / `[long pause]`, chunking of long scripts, loudness normalisation, MP3/WAV encoding and the waveform all happen on our side, so they behave the same with any engine. Neither real engine has been tested against a live key yet — check the first real generations by ear.
+Generation stores whatever the backend sends (MP3 from Google voices, WAV from the cloned voice). The waveform comes from the real audio (WAV samples, or MP3 frame data). Duration comes from the file.
 
 ## Run locally
 
@@ -42,11 +50,11 @@ cd contentvoice
 cp .env.example .env      # set DATABASE_URL and AUTH_SECRET at least
 npm install
 npx prisma migrate deploy # applies prisma/migrations
-npm run db:seed           # 20 voices
+npm run db:seed           # 13 accents + My voice
 npm run dev               # http://localhost:3004
 ```
 
-Without Lenhub keys, SMS codes and reset links print in the server log (`[sms:dev]`, `[email:dev]`). With `PAYMENTS_MOCK="true"` (dev only), checkout activates the plan instantly.
+Sign-in, reset emails, plans and generation all come from the backend, so a local run needs internet access to `CONTENTVOICE_API_URL`.
 
 ## Deploy on Vercel
 
@@ -57,14 +65,11 @@ Without Lenhub keys, SMS codes and reset links print in the server log (`[sms:de
    - `AUTH_SECRET` — 32+ random characters (`openssl rand -base64 32`)
    - `CRON_SECRET` — random string; Vercel Cron sends it automatically
    - `SITE_URL` — e.g. `https://contentvoice.maekandex.com` (optional; defaults to the production domain)
-   - Voice engines: `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_MAP`
-   - No voice keys yet? Set `TTS_PROVIDER=mock` to try the whole app with the demo engine.
-   - Email/SMS: `LENHUB_API_BASE`, `LENHUB_CLIENT_ID`, `LENHUB_API_KEY`, `LENHUB_SENDER_ID`, `LENHUB_SMS_SENDER_ID`
-   - Payments: `NOMBA_BASE_URL`, `NOMBA_ACCOUNT_ID`, `NOMBA_CLIENT_ID`, `NOMBA_PRIVATE_KEY`
-5. **Deploy.** The daily clean-up / renewal-reminder job is scheduled in `vercel.json` (06:00 UTC).
+   - `CONTENTVOICE_API_URL` — backend address (default `https://contentapi.lenhub.net`)
+   - `CONTENTVOICE_SAMPLE_API_KEY` — developer API key used to make voice samples (optional; without it, samples are off)
+5. **Deploy.** The daily job that deletes expired audio is scheduled in `vercel.json` (06:00 UTC).
 
 Notes for Vercel:
-- **Nomba allow-lists server IPs.** Vercel functions don't have fixed outbound IPs on most plans, so checkout may be refused ("unknown source") until Nomba allows Vercel's egress (Vercel Static IPs on Pro/Enterprise) or payments go through a fixed-IP proxy. Everything else works without it.
 - Generation is allowed up to 300 s per request (`maxDuration`), within Fluid compute limits.
 - Rate limits are in-memory, per function instance — fine to start; move to Redis/KV if abuse shows up.
 
@@ -73,6 +78,12 @@ Notes for Vercel:
 Dockerfile build. Set the env vars from `.env.example`, mount a volume at `/data` (audio + samples), and add a daily scheduled task:
 `curl -fsS "https://<site>/api/cron/cleanup?key=$CRON_SECRET"`. The container runs `prisma migrate deploy` on start; run `npm run db:seed` once.
 
+## Open items
+
+- Backend: a token refresh endpoint (sessions end after 1 hour today); generation currently returns 500 on the backend; the speech response format isn't documented, so `src/lib/speech.ts` accepts raw audio, a URL or base64.
+- Marketing prices on `/pricing` (`src/lib/plans.ts`) are a guide; the signed-in Plans page shows the backend's real plans.
+- Yorùbá and Igbo once the backend enables them (`GET /api/v1/voices` → `languages`).
+- Legal review of `/licence`, including consent wording for cloned voices.
 ## Placeholders to decide
 
 - Prices and allowances (`src/lib/plans.ts`) — the PRD leaves them to a pricing decision.

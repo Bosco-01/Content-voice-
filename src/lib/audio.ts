@@ -1,5 +1,4 @@
 import "server-only";
-import { Mp3Encoder } from "@breezystack/lamejs";
 
 /** Mono 16-bit PCM. Everything in the pipeline is resampled to this rate. */
 export const RATE = 24_000;
@@ -89,26 +88,6 @@ export function encodeWav(samples: Int16Array, rate = RATE): Uint8Array {
   return new Uint8Array(buf);
 }
 
-export function encodeMp3(samples: Int16Array, rate = RATE, kbps = 96): Uint8Array {
-  const enc = new Mp3Encoder(1, rate, kbps);
-  const chunks: Uint8Array[] = [];
-  const block = 1152 * 8;
-  for (let i = 0; i < samples.length; i += block) {
-    const out = enc.encodeBuffer(samples.subarray(i, i + block));
-    if (out.length) chunks.push(new Uint8Array(out));
-  }
-  const end = enc.flush();
-  if (end.length) chunks.push(new Uint8Array(end));
-  const total = chunks.reduce((n, c) => n + c.length, 0);
-  const mp3 = new Uint8Array(total);
-  let o = 0;
-  for (const c of chunks) {
-    mp3.set(c, o);
-    o += c.length;
-  }
-  return mp3;
-}
-
 /** Normalised peaks (0..1) for the waveform, eased so quiet speech still reads. */
 export function peaks(samples: Int16Array, buckets = 96): number[] {
   const size = Math.max(1, Math.floor(samples.length / buckets));
@@ -135,4 +114,79 @@ export function normalise(samples: Int16Array): Int16Array {
   const out = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(samples[i] * gain)));
   return out;
+}
+
+const MP3_BITRATES: Record<string, number[]> = {
+  // [version-layer] → kbps by index (Layer III only; that's what TTS services send)
+  "1": [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+  "2": [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
+};
+const MP3_RATES: Record<number, number[]> = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+
+/**
+ * Duration and waveform for an MP3 without decoding it. Walks the Layer III frames; each
+ * frame's part2_3_length (bits spent on the first granule) tracks loudness closely enough
+ * to draw the waveform, and is near zero in silence.
+ */
+export function analyseMp3(buf: Uint8Array, buckets = 96): { durationMs: number; peaks: number[] } {
+  let i = 0;
+  // Skip an ID3v2 tag.
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33 && buf.length > 10) {
+    i = 10 + ((buf[6] & 0x7f) << 21) + ((buf[7] & 0x7f) << 14) + ((buf[8] & 0x7f) << 7) + (buf[9] & 0x7f);
+  }
+  let seconds = 0;
+  const energy: number[] = [];
+  while (i + 6 < buf.length) {
+    if (buf[i] !== 0xff || (buf[i + 1] & 0xe0) !== 0xe0) {
+      i++;
+      continue;
+    }
+    const ver = (buf[i + 1] >> 3) & 3; // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5
+    const layer = (buf[i + 1] >> 1) & 3; // 1 = Layer III
+    const crc = !(buf[i + 1] & 1);
+    const kbps = MP3_BITRATES[ver === 3 ? "1" : "2"][(buf[i + 2] >> 4) & 15];
+    const rate = MP3_RATES[ver]?.[(buf[i + 2] >> 2) & 3];
+    if (ver === 1 || layer !== 1 || !kbps || !rate) {
+      i++;
+      continue;
+    }
+    const pad = (buf[i + 2] >> 1) & 1;
+    const mono = (buf[i + 3] >> 6) === 3;
+    const spf = ver === 3 ? 1152 : 576;
+    const len = Math.floor(((spf / 8) * kbps * 1000) / rate) + pad;
+    if (len < 8) break;
+    // The first frame may be a Xing/Info header (encoder metadata, no audio): skip it.
+    const tag = String.fromCharCode(...buf.subarray(i + 4, Math.min(i + len, i + 60)));
+    if (!energy.length && (tag.includes("Xing") || tag.includes("Info") || tag.includes("VBRI"))) {
+      i += len;
+      continue;
+    }
+    seconds += spf / rate;
+    // part2_3_length starts after main_data_begin + private bits (+ scfsi on MPEG1).
+    const skip = ver === 3 ? (mono ? 18 : 20) : mono ? 9 : 10;
+    const side = i + 4 + (crc ? 2 : 0);
+    const bit = skip;
+    const word = (buf[side + (bit >> 3)] << 16) | (buf[side + (bit >> 3) + 1] << 8) | buf[side + (bit >> 3) + 2];
+    energy.push((word >> (24 - 12 - (bit & 7))) & 0xfff);
+    i += len;
+  }
+  if (!energy.length) return { durationMs: 0, peaks: [] };
+  const size = energy.length / buckets;
+  const raw = Array.from({ length: buckets }, (_, b) => {
+    const from = Math.floor(b * size);
+    const to = Math.max(from + 1, Math.floor((b + 1) * size));
+    return Math.max(...energy.slice(from, to));
+  });
+  const floor = Math.min(...raw);
+  const top = Math.max(floor + 1, ...raw);
+  return { durationMs: Math.round(seconds * 1000), peaks: raw.map((v) => Math.round(Math.sqrt((v - floor) / (top - floor)) * 100) / 100) };
+}
+
+/** "wav" | "mp3" | null from the first bytes. */
+export function sniffAudio(buf: Uint8Array): "wav" | "mp3" | null {
+  if (buf.length < 4) return null;
+  if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) return "wav";
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) return "mp3";
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return "mp3";
+  return null;
 }

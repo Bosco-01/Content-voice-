@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Icon } from "@/components/Icon";
 import { Footer, MarketingNav, PricingCards } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
-import { PLANS } from "@/lib/plans";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Pricing" };
@@ -11,25 +10,25 @@ export const dynamic = "force-dynamic";
 const yes = <Icon name="check" size={16} style={{ color: "var(--ok)" }} aria-label="Included" />;
 
 const ROWS: [string, React.ReactNode, React.ReactNode, React.ReactNode][] = [
-  ["Characters a month", PLANS.FREE.allowance.toLocaleString(), PLANS.CREATOR.allowance.toLocaleString(), `${PLANS.BUSINESS.allowance.toLocaleString()}+`],
-  ["Voices", "Standard", "Standard + premium", "Standard + premium"],
+  ["Tokens", "Free allowance", "Larger allowance", "Custom"],
+  ["Voices", "13 English accents", "13 English accents", "13 English accents"],
   ["Voice previews", yes, yes, yes],
   ["Speed control", yes, yes, yes],
-  ["Style presets and pause markers", "—", yes, yes],
-  ["Downloads", "MP3", "MP3 + WAV", "MP3 + WAV"],
+  ["Style presets (your own voice)", yes, yes, yes],
+  ["Your own cloned voice", yes, yes, yes],
   ["History", "Latest clip, 24 hours", "90 days", "1 year"],
   ["Commercial licence", "—", yes, yes],
-  ["Generation", "Standard queue", "Priority", "Priority"],
-  ["When you hit the limit", "Paused until reset", "Paused until reset", "Agreed with you"],
+  ["Developer API key", yes, yes, yes],
+  ["When you run out of tokens", "Paused until they top up", "Paused until they top up", "Agreed with you"],
 ];
 
 const FAQ = [
-  ["What counts as a character?", "Every letter, space and punctuation mark in your script, including pause markers like [pause]."],
+  ["What is a token?", "Tokens pay for speech. Each plan sets how many characters of your script one token reads; the studio shows the estimate before you generate."],
   ["Can I use the audio in paid adverts?", "Yes on Creator and Business. Free-plan audio is for personal and non-commercial use."],
   ["Do I need to credit ContentVoice?", "No. Attribution isn't required on any plan."],
-  ["Does my plan renew automatically?", "No. Plans run for the month or year you paid for. We email you 3 days before it ends so you can renew."],
-  ["What happens when I run out?", "Generation pauses until your allowance resets on the 1st. You'll see the date, and you can upgrade at any time."],
-  ["How do I pay?", "Card, bank transfer or USSD through our payment partner. You get an emailed receipt straight away."],
+  ["Does my plan renew automatically?", "No. Plans run for the period you paid for, and you can change plan at any time from your account."],
+  ["What happens when I run out?", "Generation pauses until your tokens top up. You'll see the date, and you can upgrade at any time."],
+  ["How do I pay?", "Choose a plan from the Plans page in your account. Payments and receipts are listed in Settings."],
 ];
 
 export default async function PricingPage() {
@@ -44,7 +43,7 @@ export default async function PricingPage() {
             Pay for the voices you use. Nothing hidden.
           </h1>
           <p className="muted rise" style={{ ["--d" as string]: 2, fontSize: 17, maxWidth: 600 } as React.CSSProperties}>
-            Start free every month. Upgrade for premium voices, WAV downloads and commercial rights.
+            Start free every month. Upgrade for more tokens, longer scripts and commercial rights.
           </p>
         </section>
         <div className="rise" style={{ ["--d" as string]: 3 } as React.CSSProperties}>

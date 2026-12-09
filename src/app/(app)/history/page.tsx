@@ -18,5 +18,5 @@ export default async function HistoryPage() {
     orderBy: { createdAt: "desc" },
     take: plan.history ? 100 : 1,
   });
-  return <HistoryClient clips={clips.map(clipDTO)} locked={!plan.history} wav={plan.wav} keepDays={plan.keepDays} />;
+  return <HistoryClient clips={clips.map(clipDTO)} locked={!plan.history} keepDays={plan.keepDays} />;
 }

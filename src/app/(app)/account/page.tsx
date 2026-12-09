@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/db";
-import { PLANS } from "@/lib/plans";
+import { api, type BackendPayment, type LedgerEntry } from "@/lib/cvapi";
 import { currentUser } from "@/lib/session";
-import { getUsage } from "@/lib/usage";
+import { usageFrom } from "@/lib/usage";
 import { AccountClient } from "./AccountClient";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -11,16 +10,17 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function AccountPage() {
   const user = await currentUser();
   if (!user) redirect("/login?next=/account");
-  const [usage, payments] = await Promise.all([
-    getUsage(user.id, user.plan),
-    prisma.payment.findMany({ where: { userId: user.id, status: "SUCCESSFUL" }, orderBy: { paidAt: "desc" }, take: 12 }),
+  const [payments, ledger] = await Promise.all([
+    api<{ payments: BackendPayment[] }>("/api/v1/payments?limit=12", { token: user.token }),
+    api<{ entries: LedgerEntry[] }>("/api/v1/ledger?limit=15", { token: user.token }),
   ]);
   return (
     <AccountClient
-      who={{ email: user.email, phone: user.phone }}
-      plan={{ id: user.plan, name: PLANS[user.plan].name, period: user.planPeriod, endsAt: user.planEndsAt?.toISOString() ?? null, cancelled: user.planCancelled }}
-      usage={usage}
-      payments={payments.map((p) => ({ id: p.id, plan: PLANS[p.plan].name, period: p.period, amountKobo: p.amountKobo, paidAt: (p.paidAt ?? p.createdAt).toISOString(), ref: p.orderReference }))}
+      who={{ email: user.email, name: user.name }}
+      plan={{ name: user.planName, free: user.plan === "FREE", developerApi: user.quota.developer_api_enabled }}
+      usage={usageFrom(user.quota)}
+      payments={(payments.ok && payments.data?.payments) || []}
+      ledger={(ledger.ok && ledger.data?.entries) || []}
     />
   );
 }

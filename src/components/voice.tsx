@@ -132,16 +132,22 @@ export function VoiceCard({
             )}
           </div>
           <div className="voice-meta">
-            {v.language === "English" ? `${v.accent} English` : v.language} · {v.gender}
+            {v.kind === "clone" ? "Cloned from your recording" : v.language === "English" ? `${v.accent} English · ${v.gender}` : `${v.language} · ${v.gender}`}
           </div>
         </div>
         <div className="voice-actions">
-          <PlayButton
-            id={`sample:${v.slug}`}
-            src={v.sampleUrl}
-            label={`${v.name} sample`}
-            onPlay={() => track("preview_played", { voice: v.slug })}
-          />
+          {v.sampleUrl ? (
+            <PlayButton
+              id={`sample:${v.slug}`}
+              src={v.sampleUrl}
+              label={`${v.name} sample`}
+              onPlay={() => track("preview_played", { voice: v.slug })}
+            />
+          ) : (
+            <span className="play" aria-hidden="true" style={{ opacity: 0.6 }}>
+              <Icon name="mic" size={16} />
+            </span>
+          )}
         </div>
       </div>
       <Eq live={live} />
@@ -151,7 +157,7 @@ export function VoiceCard({
             {t}
           </span>
         ))}
-        {!v.available && <span className="badge">Coming soon</span>}
+        {!v.available && <span className="badge">{v.note ?? "Coming soon"}</span>}
         {onFavourite && (
           <button
             type="button"

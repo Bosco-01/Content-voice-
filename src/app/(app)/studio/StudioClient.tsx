@@ -13,31 +13,39 @@ import { VoiceCard } from "@/components/voice";
 import { groupOf, useVoiceFilter, VoiceFilters } from "@/components/VoiceFilters";
 import { Waveform } from "@/components/Waveform";
 import type { ClipDTO } from "@/lib/clips";
-import { estimateSeconds, MAX_SCRIPT, STYLES, type StyleId } from "@/lib/plans";
+import { estimateSeconds, STYLES, type StyleId } from "@/lib/plans";
 import { SAMPLE_SCRIPTS } from "@/lib/script";
 import { track } from "@/lib/track";
 import type { VoiceDTO } from "@/lib/voices";
 
 type PlanView = {
-  id: string;
   name: string;
-  premiumVoices: boolean;
-  styles: boolean;
-  pauses: boolean;
-  wav: boolean;
+  free: boolean;
+  gttsWords: number;
+  cloneWords: number;
+  gttsCharsPerToken: number;
+  cloneCharsPerToken: number;
+  cloneEnabled: boolean;
   commercial: boolean;
+  voiceProfile: string;
 };
 
 const DRAFT_KEY = "cv-draft";
 const VOICE_KEY = "cv-voice";
-const SPEEDS = [
-  { v: 0.75, label: "Slow" },
-  { v: 0.9, label: "Relaxed" },
-  { v: 1, label: "Normal" },
-  { v: 1.1, label: "Brisk" },
-  { v: 1.25, label: "Fast" },
-];
-const langLabel = (g: string, v?: VoiceDTO) => (v && v.language === "English" ? `${g} English` : g);
+/** Google voices read at normal speed or slowly; the cloned voice has three speeds. */
+const SPEEDS = {
+  gtts: [
+    { v: 1, label: "Normal" },
+    { v: 0.75, label: "Slow" },
+  ],
+  clone: [
+    { v: 1, label: "Normal" },
+    { v: 0.95, label: "Relaxed" },
+    { v: 0.75, label: "Slow" },
+  ],
+};
+const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+const langLabel = (g: string, v?: VoiceDTO) => (v?.kind === "clone" ? "Your own voice" : v && v.language === "English" ? `${g} English` : g);
 
 /** A pill-shaped dropdown backed by a real <select> (keyboard + screen-reader friendly). */
 function PillSelect({
@@ -91,7 +99,7 @@ export function StudioClient({
   const audio = useAudio();
   const [voices, setVoices] = useState(initialVoices);
   const [text, setText] = useState("");
-  const firstVoice = initialVoices.find((v) => v.slug === initialVoice) ?? initialVoices.find((v) => v.available && !v.premium) ?? initialVoices[0];
+  const firstVoice = initialVoices.find((v) => v.slug === initialVoice) ?? initialVoices.find((v) => v.available && v.kind === "gtts") ?? initialVoices[0];
   const [voiceSlug, setVoiceSlug] = useState<string>(firstVoice?.slug);
   const [lang, setLang] = useState<string>(initialVoice && firstVoice ? groupOf(firstVoice) : "Any");
   const [gender, setGender] = useState("Any");
@@ -102,7 +110,7 @@ export function StudioClient({
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [notices, setNotices] = useState<string[]>([]);
-  const [error, setError] = useState<{ text: string; upgrade?: boolean } | null>(null);
+  const [error, setError] = useState<{ text: string; upgrade?: boolean; setup?: boolean } | null>(null);
   const [sheet, setSheet] = useState(false);
   const [justDone, setJustDone] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -121,20 +129,26 @@ export function StudioClient({
   }, [text]);
 
   const voice = voices.find((v) => v.slug === voiceSlug) ?? voices[0];
-  const locked = useCallback((v: VoiceDTO) => v.premium && !plan.premiumVoices, [plan.premiumVoices]);
+  const locked = useCallback((v: VoiceDTO) => v.kind === "clone" && !plan.cloneEnabled, [plan.cloneEnabled]);
   const chars = text.trim().length;
-  const over = chars > usage.left;
-  const tooLong = chars > MAX_SCRIPT;
-  const anyDemo = voices.some((v) => v.demo);
+  const words = countWords(text);
+  const isClone = voice?.kind === "clone";
+  const maxWords = isClone ? plan.cloneWords : plan.gttsWords;
+  // A guide only: the backend decides the exact charge.
+  const cost = chars ? Math.ceil(chars / (isClone ? plan.cloneCharsPerToken : plan.gttsCharsPerToken)) : 0;
+  const over = cost > usage.left;
+  const tooLong = words > maxWords;
+  const speeds = SPEEDS[isClone ? "clone" : "gtts"];
+  const shownSpeed = speeds.some((s) => s.v === speed) ? speed : 1;
 
-  // Language options come from the catalogue: "Nigerian English", "Yorùbá", "French"…
+  // Accent options come from the catalogue: "Nigerian English", "Ghanaian English", "Your own voice"…
   const langOptions = useMemo(() => {
     const seen = new Map<string, string>();
     voices.forEach((v) => {
       const g = groupOf(v);
       if (!seen.has(g)) seen.set(g, langLabel(g, v));
     });
-    return [{ value: "Any", label: "Any language" }, ...[...seen].map(([value, label]) => ({ value, label }))];
+    return [{ value: "Any", label: "Any accent" }, ...[...seen].map(([value, label]) => ({ value, label }))];
   }, [voices]);
 
   const matching = useMemo(
@@ -157,7 +171,11 @@ export function StudioClient({
 
   const selectVoice = (v: VoiceDTO) => {
     if (locked(v)) {
-      toast(`${v.name} is a premium voice. Play the sample, then upgrade to use it.`, "info", { label: "See plans", href: "/plans" });
+      toast("Your own voice isn't in your plan yet.", "info", { label: "See plans", href: "/plans" });
+      return false;
+    }
+    if (v.kind === "clone" && !v.available) {
+      toast("Record a short sample of your voice first.", "info", { label: "Set up my voice", href: "/voices#my-voice" });
       return false;
     }
     setVoiceSlug(v.slug);
@@ -176,21 +194,9 @@ export function StudioClient({
     }
   };
 
-  const insertPause = () => {
-    const el = ta.current;
-    const mark = " [pause] ";
-    if (!el) return setText((t) => t + mark);
-    const { selectionStart: s, selectionEnd: e } = el;
-    setText(text.slice(0, s) + mark + text.slice(e));
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(s + mark.length, s + mark.length);
-    });
-  };
-
   const trySample = () => {
     let s = SAMPLE_SCRIPTS[voice?.language ?? "English"] ?? SAMPLE_SCRIPTS.English;
-    if (!plan.pauses) s = s.replace(/\s*\[pause\]\s*/g, " ");
+    s = s.replace(/\s*\[(long\s+)?pause\]\s*/gi, " ");
     setText(s);
     ta.current?.focus();
   };
@@ -204,7 +210,7 @@ export function StudioClient({
       ta.current?.focus();
       return;
     }
-    track("generate_clicked", { voice: voice.slug, chars, speed, style });
+    track("generate_clicked", { voice: voice.slug, chars, speed: shownSpeed, style });
     audio.pause();
     setBusy(true);
     setElapsed(0);
@@ -214,11 +220,11 @@ export function StudioClient({
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voice: voice.slug, text, speed, style }),
+        body: JSON.stringify({ voice: voice.slug, text, speed: shownSpeed, style: isClone ? style : "natural" }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError({ text: data.error ?? "Something went wrong. Please try again.", upgrade: !!data.upgrade });
+        setError({ text: data.error ?? "Something went wrong. Please try again.", upgrade: !!data.upgrade, setup: data.action === "voice-profile" });
         track("error_shown", { where: "generate", status: res.status });
         return;
       }
@@ -236,7 +242,7 @@ export function StudioClient({
       clearInterval(timer);
       setBusy(false);
     }
-  }, [busy, voice, chars, text, speed, style, audio, router]);
+  }, [busy, voice, chars, text, shownSpeed, style, isClone, audio, router]);
 
   // Keyboard: Ctrl/Cmd+Enter generates; Space plays/pauses the result when not typing.
   useEffect(() => {
@@ -260,9 +266,15 @@ export function StudioClient({
   const clipProgress = clip && audio.id === clipId && audio.duration ? audio.time / audio.duration : 0;
   const expectSecs = 1.2 + chars / 450;
   const fill = busy ? Math.min(0.94, 1 - Math.exp(-elapsed / expectSecs)) : 0;
-  const ringPct = Math.min(1, chars / Math.max(1, Math.min(usage.left, MAX_SCRIPT) || 1));
-  const canGenerate = !!voice?.available && !tooLong && !locked(voice);
-  const genTitle = busy ? `Generating… ${elapsed.toFixed(1)}s` : over && chars ? "Not enough characters left" : "Generate audio (Ctrl + Enter)";
+  const ringPct = Math.min(1, words / Math.max(1, maxWords));
+  const canGenerate = !!voice?.available && !tooLong && !locked(voice) && usage.left > 0;
+  const genTitle = busy
+    ? `Generating… ${elapsed.toFixed(1)}s`
+    : usage.left <= 0
+      ? `No ${usage.unit ?? "tokens"} left`
+      : tooLong
+        ? `Up to ${maxWords} words at a time`
+        : "Generate audio (Ctrl + Enter)";
   const rail = matching.slice(0, 8);
 
   const genButton = (
@@ -303,12 +315,6 @@ export function StudioClient({
         <p className="muted" style={{ marginTop: 6, maxWidth: 460 }}>
           Paste your script, choose a voice and generate audio.
         </p>
-        {anyDemo && (
-          <div className="notice" style={{ marginTop: 14, maxWidth: 560 }}>
-            <Icon name="info" size={18} />
-            <span>Demo voice engine is on: audio follows your script&apos;s rhythm but isn&apos;t real speech yet. Real voices switch on when the voice keys are added.</span>
-          </div>
-        )}
       </section>
 
       {/* ───────── Composer ───────── */}
@@ -329,14 +335,6 @@ export function StudioClient({
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
               <button type="button" className="btn btn-quiet btn-sm" onClick={trySample}>
                 <Icon name="wand" size={16} /> Try sample text
-              </button>
-              <button
-                type="button"
-                className="btn btn-quiet btn-sm"
-                onClick={() => (plan.pauses ? insertPause() : toast("Pause markers are on paid plans.", "info", { label: "See plans", href: "/plans" }))}
-                title={plan.pauses ? "Insert a short pause at the cursor" : "Paid plans"}
-              >
-                <Icon name={plan.pauses ? "pauseMark" : "lock"} size={16} /> Add pause
               </button>
               {text && (
                 <button type="button" className="btn btn-quiet btn-sm" onClick={() => setText("")}>
@@ -359,53 +357,41 @@ export function StudioClient({
                 />
               </svg>
               <span style={{ fontSize: 13, color: over || tooLong ? "var(--danger)" : "var(--muted)" }}>
-                {chars.toLocaleString()} / {MAX_SCRIPT.toLocaleString()}
-                {chars > 0 && <span className="hide-phone"> · about {fmtTime(estimateSeconds(chars, speed))}</span>}
+                {words.toLocaleString()} / {maxWords.toLocaleString()} words
+                {chars > 0 && (
+                  <span className="hide-phone">
+                    {" "}
+                    · ≈{cost.toLocaleString()} {usage.unit ?? "tokens"} · about {fmtTime(estimateSeconds(chars, shownSpeed))}
+                  </span>
+                )}
               </span>
             </div>
           </div>
         </div>
 
         <div className="ctl-row">
-          <PillSelect icon="globe" label="Language" value={lang} options={langOptions} onChange={(v) => applyFilter(v, gender)} />
-          <PillSelect
-            icon="account"
-            label="Gender"
-            value={gender}
-            options={[
-              { value: "Any", label: "Any gender" },
-              { value: "Female", label: "Female" },
-              { value: "Male", label: "Male" },
-            ]}
-            onChange={(v) => applyFilter(lang, v)}
-          />
+          <PillSelect icon="globe" label="Accent" value={lang} options={langOptions} onChange={(v) => applyFilter(v, gender)} />
           <PillSelect
             icon="bolt"
             label="Speed"
-            value={String(speed)}
-            options={SPEEDS.map((s) => ({ value: String(s.v), label: `${s.label} · ${s.v}×` }))}
+            value={String(shownSpeed)}
+            options={speeds.map((s) => ({ value: String(s.v), label: s.v === 1 ? s.label : `${s.label} · ${s.v}×` }))}
             onChange={(v) => setSpeed(Number(v))}
           />
-          <PillSelect
-            icon="sparkle"
-            label="Style"
-            value={style}
-            options={STYLES.map((s) => ({ value: s.id, label: s.paid && !plan.styles ? `${s.label} (Pro)` : s.label }))}
-            onChange={(v) => {
-              const s = STYLES.find((x) => x.id === v)!;
-              if (s.paid && !plan.styles) {
-                toast("Style presets are on paid plans.", "info", { label: "See plans", href: "/plans" });
-                return;
-              }
-              setStyle(s.id);
-            }}
-          />
+          {isClone && (
+            <PillSelect
+              icon="sparkle"
+              label="Style"
+              value={style}
+              options={STYLES.map((s) => ({ value: s.id, label: s.label }))}
+              onChange={(v) => setStyle(v as StyleId)}
+            />
+          )}
           <button type="button" className="pill-select" onClick={() => setSheet(true)} aria-label={`Voice: ${voice?.name ?? "none"}. Change voice`}>
             <span className="pill-ico">
               <Icon name="voices" size={17} />
             </span>
             {voice?.name ?? "Pick a voice"}
-            {voice?.premium && <span className="badge badge-accent">Pro</span>}
             <Icon name="chevronDown" size={15} className="chev" />
           </button>
           {genButton}
@@ -432,17 +418,16 @@ export function StudioClient({
               <span className="player-time num">
                 {fmtTime(audio.id === clipId ? audio.time : 0)} / {fmtTime(clip.durationMs / 1000)}
               </span>
-              <a className="icon-btn" href={clip.mp3Url} title="Download MP3" aria-label="Download MP3" onClick={() => track("download_completed", { format: "mp3" })}>
-                <Icon name="download" size={19} />
-              </a>
-              {plan.wav ? (
-                <a className="btn btn-quiet btn-sm" href={clip.wavUrl} onClick={() => track("download_completed", { format: "wav" })}>
-                  WAV
-                </a>
-              ) : (
-                <Link className="btn btn-quiet btn-sm hide-phone" href="/plans" title="WAV downloads are on paid plans" onClick={() => track("upgrade_click", { from: "wav" })}>
-                  <Icon name="lock" size={14} /> WAV
-                </Link>
+              {clip.downloads.map((d, i) =>
+                i === 0 ? (
+                  <a key={d.format} className="icon-btn" href={d.url} title={`Download ${d.format.toUpperCase()}`} aria-label={`Download ${d.format.toUpperCase()}`} onClick={() => track("download_completed", { format: d.format })}>
+                    <Icon name="download" size={19} />
+                  </a>
+                ) : (
+                  <a key={d.format} className="btn btn-quiet btn-sm" href={d.url} onClick={() => track("download_completed", { format: d.format })}>
+                    {d.format.toUpperCase()}
+                  </a>
+                ),
               )}
             </>
           ) : (
@@ -460,7 +445,7 @@ export function StudioClient({
               {clip.voice.name} · {clip.text.slice(0, 60)}
               {clip.text.length > 60 ? "…" : ""}
             </span>
-            {clip.engine === "mock" && <span className="badge">Demo engine</span>}
+            <span className="badge">{clip.downloads[0]?.format.toUpperCase()}</span>
           </div>
         )}
 
@@ -479,6 +464,11 @@ export function StudioClient({
                   Upgrade
                 </Link>
               )}
+              {error.setup && (
+                <Link href="/voices#my-voice" className="link">
+                  Set up my voice
+                </Link>
+              )}
             </span>
           </div>
         )}
@@ -488,7 +478,7 @@ export function StudioClient({
       <div className="gen-dock2">
         <button className={`btn btn-primary btn-block gen-btn ${busy ? "is-busy" : ""}`} onClick={generate} disabled={(!busy && !canGenerate) || undefined} aria-busy={busy}>
           {busy && <span className="gen-fill" style={{ transform: `scaleX(${fill})` }} />}
-          <span>{busy ? `Generating… ${elapsed.toFixed(1)}s` : over && chars ? "Not enough characters left" : `Generate with ${voice?.name ?? "voice"}`}</span>
+          <span>{busy ? `Generating… ${elapsed.toFixed(1)}s` : usage.left <= 0 ? `No ${usage.unit ?? "tokens"} left` : tooLong ? `Up to ${maxWords} words at a time` : `Generate with ${voice?.name ?? "voice"}`}</span>
         </button>
       </div>
 
@@ -522,7 +512,7 @@ export function StudioClient({
       </section>
 
       <p className="dim" style={{ fontSize: 12, lineHeight: 1.6 }}>
-        {usage.left.toLocaleString()} characters left this month · You confirm you may use this script.{" "}
+        {usage.left.toLocaleString()} {usage.unit ?? "tokens"} left{over && chars ? " — this script may need more" : ""} · You confirm you may use this script.{" "}
         {plan.commercial ? "Commercial use included." : "Free-plan audio is for non-commercial use."}{" "}
         <Link href="/licence" className="link" style={{ fontSize: 12 }}>
           Licence
@@ -546,7 +536,7 @@ export function StudioClient({
                 onSelect={() => {
                   if (selectVoice(v)) {
                     setLang(groupOf(v));
-                    setGender(v.gender);
+                    setGender("Any");
                     setSheet(false);
                   }
                 }}

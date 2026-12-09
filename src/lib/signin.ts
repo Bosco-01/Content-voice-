@@ -1,0 +1,17 @@
+import "server-only";
+import { api, type LoginResult } from "./cvapi";
+import { createSession, upsertLocalUser } from "./session";
+
+/** Signs in against the backend and starts our session. Returns an error sentence, or null on success. */
+export async function signIn(email: string, password: string): Promise<{ status: number; error: string } | null> {
+  const r = await api<LoginResult>("/api/v1/auth/login", { json: { email, password } });
+  if (!r.ok || !r.data) {
+    if (!r.ok && (r.status === 401 || r.status === 400 || r.status === 404)) {
+      return { status: 401, error: "That email and password don't match. Try again or reset your password." };
+    }
+    return { status: r.ok ? 502 : r.status, error: r.ok ? "The voice service sent an unexpected reply. Please try again." : r.error };
+  }
+  const local = await upsertLocalUser(r.data.user);
+  await createSession(local.id, r.data.access_token, r.data.expires_in || 3600);
+  return null;
+}

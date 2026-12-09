@@ -1,16 +1,12 @@
 import "server-only";
-import { prisma } from "./db";
-import { PLANS, usageWindow, type PlanId } from "./plans";
+import type { Quota } from "./cvapi";
 
-export type Usage = { used: number; allowance: number; left: number; resetsAt: string };
+/** The token balance, as the backend reports it. `unit` is the backend's word for it ("tokens"). */
+export type Usage = { used: number; allowance: number; left: number; resetsAt: string; unit: string };
 
-export async function getUsage(userId: string, plan: PlanId): Promise<Usage> {
-  const { start, resetsAt } = usageWindow();
-  const agg = await prisma.clip.aggregate({
-    where: { userId, createdAt: { gte: start } },
-    _sum: { chars: true },
-  });
-  const used = agg._sum.chars ?? 0;
-  const allowance = PLANS[plan].allowance;
-  return { used, allowance, left: Math.max(0, allowance - used), resetsAt: resetsAt.toISOString() };
+export function usageFrom(q: Quota): Usage {
+  const left = Math.max(0, (q.tokens_remaining ?? 0) + (q.free_tokens_remaining ?? 0));
+  const allowance = Math.max(left, (q.monthly_allowance ?? 0) + (q.free_token_allowance ?? 0) + (q.purchased_tokens_remaining ?? 0));
+  const resetsAt = (q.is_free_plan ? q.free_tokens_reset_at : q.tokens_reset_at) ?? q.free_tokens_reset_at ?? q.tokens_reset_at ?? new Date().toISOString();
+  return { used: Math.max(0, allowance - left), allowance, left, resetsAt, unit: q.unit || "tokens" };
 }

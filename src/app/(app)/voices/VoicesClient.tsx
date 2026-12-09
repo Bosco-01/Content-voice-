@@ -7,7 +7,7 @@ import { VoiceCard } from "@/components/voice";
 import { VoiceFilters, useVoiceFilter } from "@/components/VoiceFilters";
 import type { VoiceDTO } from "@/lib/voices";
 
-export function VoicesClient({ voices: initial, premiumOk }: { voices: VoiceDTO[]; premiumOk: boolean }) {
+export function VoicesClient({ voices: initial, cloneEnabled, myVoice }: { voices: VoiceDTO[]; cloneEnabled: boolean; myVoice: React.ReactNode }) {
   const [voices, setVoices] = useState(initial);
   const f = useVoiceFilter(voices);
   const router = useRouter();
@@ -28,8 +28,9 @@ export function VoicesClient({ voices: initial, premiumOk }: { voices: VoiceDTO[
       <header className="rise" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div className="eyebrow">Voice library</div>
         <h1 className="display h1">Hear before you generate</h1>
-        <p className="muted">Every voice has a short sample. Tap a card to use it in the studio.</p>
+        <p className="muted">Every accent has a short sample. Tap a card to use it in the studio — or set up your own voice.</p>
       </header>
+      {myVoice}
       <div className="rise" style={{ ["--d" as string]: 1 } as React.CSSProperties}>
         <VoiceFilters f={f} />
       </div>
@@ -41,10 +42,11 @@ export function VoicesClient({ voices: initial, premiumOk }: { voices: VoiceDTO[
           <div key={v.slug} className="rise" style={{ ["--d" as string]: Math.min(i, 10) } as React.CSSProperties}>
             <VoiceCard
               v={v}
-              locked={v.premium && !premiumOk}
+              locked={v.kind === "clone" && !cloneEnabled}
               onSelect={() => {
-                if (v.premium && !premiumOk) {
-                  toast(`${v.name} is a premium voice.`, "info", { label: "See plans", href: "/plans" });
+                if (v.kind === "clone" && !v.available) {
+                  document.getElementById("my-voice")?.scrollIntoView({ behavior: "smooth" });
+                  toast(cloneEnabled ? "Record a short sample of your voice first." : "Your own voice isn't in your plan yet.", "info");
                   return;
                 }
                 localStorage.setItem("cv-voice", v.slug);

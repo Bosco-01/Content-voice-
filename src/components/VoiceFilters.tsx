@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { VoiceDTO } from "@/lib/voices";
 import { Icon } from "./Icon";
 
-/** Groups English voices by accent and other voices by language, so "Yorùbá" finds both. */
+/** Groups English voices by accent and other voices by language. */
 export const groupOf = (v: VoiceDTO) => (v.language === "English" ? v.accent : v.language);
 
 export function useVoiceFilter(voices: VoiceDTO[]) {

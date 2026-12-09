@@ -1,43 +1,43 @@
-import { encodeMp3 } from "@/lib/audio";
+import { AUDIO_TYPES } from "@/lib/clips";
 import { prisma } from "@/lib/db";
+import { synthesize } from "@/lib/speech";
 import { read, sampleKey, save, serveAudio } from "@/lib/storage";
-import { isDemoEngine, render } from "@/lib/tts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** Generating the same sample twice at once wastes provider credit: share the in-flight job. */
-const inflight = new Map<string, Promise<Buffer>>();
+/** Generating the same sample twice at once wastes credit: share the in-flight job. */
+const inflight = new Map<string, Promise<Buffer | null>>();
 
 /**
- * Public, short (5–10 s) sample per voice (PRD VL-2, LC-2).
- * Rendered once on first request, stored, then served with long caching.
+ * Public, short sample per voice. Made once on the backend with the service API key
+ * (CONTENTVOICE_SAMPLE_API_KEY), stored, then served with long caching.
  */
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
   const voice = await prisma.voice.findUnique({ where: { slug } });
-  if (!voice || !voice.active) return new Response("Not found", { status: 404 });
+  if (!voice || !voice.active || voice.engine !== "gtts" || !voice.engineVoice) return new Response("Not found", { status: 404 });
 
-  // Demo-engine samples live under a separate name so real samples replace them once keys arrive.
-  const key = sampleKey(isDemoEngine(voice) ? `${slug}.demo` : slug);
+  const key = sampleKey(`gtts-${voice.engineVoice}`);
   let data = await read(key);
   if (!data) {
+    const apiKey = process.env.CONTENTVOICE_SAMPLE_API_KEY;
+    if (!apiKey) return new Response("Sample not available yet", { status: 404 });
     let job = inflight.get(key);
     if (!job) {
       job = (async () => {
-        const out = await render(voice, voice.sampleText, { speed: 1, style: "natural" });
-        const mp3 = Buffer.from(encodeMp3(out.samples));
-        await save(key, mp3, "audio/mpeg");
-        return mp3;
+        const r = await synthesize({ engine: "gtts", text: voice.sampleText, tld: voice.engineVoice, slow: false }, { apiKey });
+        if (!r.ok) {
+          console.error("[sample]", slug, r.status, r.error);
+          return null;
+        }
+        await save(key, r.speech.audio, AUDIO_TYPES.mp3);
+        return r.speech.audio;
       })().finally(() => inflight.delete(key));
       inflight.set(key, job);
     }
-    try {
-      data = await job;
-    } catch (e) {
-      console.error("[sample]", slug, e);
-      return new Response("Sample unavailable", { status: 503 });
-    }
+    data = await job;
+    if (!data) return new Response("Sample unavailable", { status: 503 });
   }
   return serveAudio(req, key, "audio/mpeg", { data, cache: "public, max-age=86400, stale-while-revalidate=604800" });
 }

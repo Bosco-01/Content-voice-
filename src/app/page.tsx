@@ -10,9 +10,9 @@ import { listVoices } from "@/lib/voices";
 export const dynamic = "force-dynamic";
 
 const FEATURES: { icon: IconName; title: string; body: string }[] = [
-  { icon: "globe", title: "African & Global Voices", body: "Nigerian, Yorùbá, Hausa and international accents." },
+  { icon: "globe", title: "African & Global Accents", body: "Nigerian, Ghanaian, South African and 10 more English accents. Yorùbá and Igbo are on the way." },
   { icon: "bolt", title: "Expressive Technology", body: "Speed, style and pauses that sound intended." },
-  { icon: "cubes", title: "Expandable Ecosystem", body: "MP3, WAV and a developer API on the way." },
+  { icon: "cubes", title: "Expandable Ecosystem", body: "Clone your own voice, and generate from your apps with a developer API key." },
   { icon: "people", title: "For Everyone", body: "Creators, churches, schools, radio and teams." },
 ];
 
@@ -45,7 +45,7 @@ export default async function Landing() {
                 <Words text="speech." offset={4} />
               </h1>
               <p className="muted rise" style={{ ["--d" as string]: 4, fontSize: 18, maxWidth: 520 } as React.CSSProperties}>
-                Create, customise and integrate natural-sounding voices in African languages and beyond. Nigerian English, Yorùbá, Hausa and global voices — studio-quality audio in seconds.
+                Create, customise and integrate natural-sounding voices. Nigerian English and 12 more accents — or your own cloned voice — in seconds.
               </p>
               <div className="rise" style={{ ["--d" as string]: 5, display: "flex", gap: 12, flexWrap: "wrap" } as React.CSSProperties}>
                 <Link href={user ? "/studio" : "/signup"} className="btn btn-primary btn-lg">
@@ -149,7 +149,7 @@ export default async function Landing() {
               {[
                 ["Write or paste", "Type your script, or tap “Try sample text” to see how it works."],
                 ["Pick a voice", "Preview each voice first. Adjust speed and style to fit."],
-                ["Listen and download", "Play it on the page, then save MP3 — or WAV on paid plans."],
+                ["Listen and download", "Play it on the page, then download the audio file."],
               ].map(([t, b], i) => (
                 <Reveal key={t} d={i} className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
                   <span className="step-n">{i + 1}</span>

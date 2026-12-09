@@ -1,6 +1,9 @@
 import "server-only";
 import type { Clip, Voice } from "@prisma/client";
 
+export type AudioFormat = "mp3" | "wav";
+export const AUDIO_TYPES: Record<AudioFormat, string> = { mp3: "audio/mpeg", wav: "audio/wav" };
+
 export type ClipDTO = {
   id: string;
   text: string;
@@ -14,8 +17,13 @@ export type ClipDTO = {
   expiresAt: string;
   voice: { slug: string; name: string; language: string; accent: string; gender: string };
   streamUrl: string;
-  mp3Url: string;
-  wavUrl: string;
+  /** One entry per stored file. */
+  downloads: { format: AudioFormat; url: string }[];
+};
+
+export const clipFormats = (c: Pick<Clip, "formats">): AudioFormat[] => {
+  const f = (c.formats ?? []).filter((x): x is AudioFormat => x === "mp3" || x === "wav");
+  return f.length ? f : ["mp3"];
 };
 
 export function clipDTO(c: Clip & { voice: Voice }): ClipDTO {
@@ -32,7 +40,6 @@ export function clipDTO(c: Clip & { voice: Voice }): ClipDTO {
     expiresAt: c.expiresAt.toISOString(),
     voice: { slug: c.voice.slug, name: c.voice.name, language: c.voice.language, accent: c.voice.accent, gender: c.voice.gender },
     streamUrl: `/api/clips/${c.id}/audio`,
-    mp3Url: `/api/clips/${c.id}/audio?format=mp3&download=1`,
-    wavUrl: `/api/clips/${c.id}/audio?format=wav&download=1`,
+    downloads: clipFormats(c).map((format) => ({ format, url: `/api/clips/${c.id}/audio?format=${format}&download=1` })),
   };
 }

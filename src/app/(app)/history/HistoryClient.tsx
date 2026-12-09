@@ -18,7 +18,7 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long" });
 }
 
-export function HistoryClient({ clips: initial, locked, wav, keepDays }: { clips: ClipDTO[]; locked: boolean; wav: boolean; keepDays: number }) {
+export function HistoryClient({ clips: initial, locked, keepDays }: { clips: ClipDTO[]; locked: boolean; keepDays: number }) {
   const [clips, setClips] = useState(initial);
   const [q, setQ] = useState("");
   const audio = useAudio();
@@ -72,7 +72,7 @@ export function HistoryClient({ clips: initial, locked, wav, keepDays }: { clips
           <div style={{ flex: 1, minWidth: 220 }}>
             <b>Keep every voiceover</b>
             <p className="muted" style={{ fontSize: 14 }}>
-              Creator keeps your audio for 90 days, with WAV downloads and commercial rights.
+              Paid plans keep your audio for 90 days, with commercial rights.
             </p>
           </div>
           <Link href="/plans" className="btn btn-primary" onClick={() => track("upgrade_click", { from: "history" })}>
@@ -138,14 +138,11 @@ export function HistoryClient({ clips: initial, locked, wav, keepDays }: { clips
                   </div>
                   <Waveform peaks={c.peaks} progress={progress} playing={playing} height={36} drawKey={c.id} onSeek={(f) => audio.seek(id, c.streamUrl, f)} label={`Seek in ${c.voice.name} clip`} />
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <a className="btn btn-ghost btn-sm" href={c.mp3Url} onClick={() => track("download_completed", { format: "mp3", from: "history" })}>
-                      <Icon name="download" size={15} /> MP3
-                    </a>
-                    {wav && (
-                      <a className="btn btn-ghost btn-sm" href={c.wavUrl} onClick={() => track("download_completed", { format: "wav", from: "history" })}>
-                        <Icon name="download" size={15} /> WAV
+                    {c.downloads.map((d) => (
+                      <a key={d.format} className="btn btn-ghost btn-sm" href={d.url} onClick={() => track("download_completed", { format: d.format, from: "history" })}>
+                        <Icon name="download" size={15} /> {d.format.toUpperCase()}
                       </a>
-                    )}
+                    ))}
                     <Link className="btn btn-quiet btn-sm" href={`/studio?voice=${c.voice.slug}`} onClick={() => localStorage.setItem("cv-draft", c.text)}>
                       Reuse script
                     </Link>

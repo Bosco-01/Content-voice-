@@ -9,7 +9,6 @@ import { Brand } from "./AppShell";
 import { useAudio } from "./audio";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./theme";
-import { useToast } from "./toast";
 import { Eq, PlayButton } from "./voice";
 import { Waveform } from "./Waveform";
 
@@ -217,32 +216,13 @@ const dash = <span className="dim" style={{ width: 16, textAlign: "center" }}>�
 /** Plan cards with a monthly/annual switch. Signed-in users go straight to checkout. */
 export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; currentPlan?: string }) {
   const [period, setPeriod] = useState<Period>("MONTHLY");
-  const [loading, setLoading] = useState(false);
-  const toast = useToast();
   const creator = PLANS.CREATOR;
   const price = creator.priceKobo![period];
   const saving = Math.round((1 - creator.priceKobo!.ANNUAL / (creator.priceKobo!.MONTHLY * 12)) * 100);
 
-  const buy = async () => {
+  const buy = () => {
     track("upgrade_click", { from: "pricing", period });
-    if (!signedIn) {
-      window.location.href = `/signup?next=${encodeURIComponent(`/pricing?buy=${period}`)}`;
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: "CREATOR", period }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      window.location.href = data.url;
-    } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : "Couldn't open checkout. Try again.", "error");
-      setLoading(false);
-    }
+    window.location.href = signedIn ? "/plans" : `/signup?next=${encodeURIComponent("/plans")}`;
   };
 
   // Coming back from sign-up with ?buy=… continues straight to checkout.
@@ -271,13 +251,13 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
           <b>Free</b>
           <div className="price">₦0</div>
           <span className="muted" style={{ fontSize: 14 }}>
-            {PLANS.FREE.allowance.toLocaleString()} characters a month
+            Free tokens every month
           </span>
           <ul className="list">
             <li>{check}Standard voices with previews</li>
             <li>{check}MP3 downloads</li>
             <li>{check}Speed control</li>
-            <li>{dash}<span className="dim">Premium voices, styles, pauses</span></li>
+            <li>{check}Your own cloned voice</li>
             <li>{dash}<span className="dim">History and commercial use</span></li>
           </ul>
           <Link href={signedIn ? "/studio" : "/signup"} className="btn btn-ghost btn-block" style={{ marginTop: "auto" }}>
@@ -299,17 +279,17 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
             </span>
           </div>
           <span className="muted" style={{ fontSize: 14 }}>
-            {creator.allowance.toLocaleString()} characters a month · commercial rights
+            More tokens every month · commercial rights
           </span>
           <ul className="list">
             <li>{check}Everything in Free</li>
-            <li>{check}Premium voices, higher quality</li>
+            <li>{check}Longer scripts per generation</li>
             <li>{check}Style presets and pause markers</li>
-            <li>{check}WAV + MP3 downloads</li>
+            <li>{check}Developer API key</li>
             <li>{check}90-day history, priority generation</li>
           </ul>
-          <button className="btn btn-primary btn-block" style={{ marginTop: "auto" }} onClick={buy} disabled={loading}>
-            {loading ? "Opening checkout…" : currentPlan === "CREATOR" ? "Renew Creator" : "Upgrade to Creator"}
+          <button className="btn btn-primary btn-block" style={{ marginTop: "auto" }} onClick={buy}>
+            {currentPlan === "CREATOR" ? "Change plan" : "Upgrade to Creator"}
           </button>
         </div>
         <div className="card plan">
@@ -320,7 +300,7 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
           </span>
           <ul className="list">
             <li>{check}Everything in Creator</li>
-            <li>{check}{PLANS.BUSINESS.allowance.toLocaleString()}+ characters a month</li>
+            <li>{check}Custom token allowance</li>
             <li>{check}Team seats and invoices</li>
             <li>{check}Priority support</li>
           </ul>
@@ -330,7 +310,7 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
         </div>
       </div>
       <p className="dim" style={{ fontSize: 13, textAlign: "center" }}>
-        Pay by card, bank transfer or USSD. Plans don&apos;t renew automatically — we&apos;ll remind you. Prices in naira, VAT included.
+        Prices shown are a guide; the plans page in your account has the current prices and allowances.
       </p>
     </div>
   );

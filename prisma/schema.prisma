@@ -28,6 +28,8 @@ enum PaymentStatus {
 
 model User {
   id           String    @id @default(cuid())
+  /// Account id on the ContentVoice backend (contentapi.lenhub.net), which owns sign-in and billing.
+  backendId    Int?      @unique
   email        String?   @unique
   phone        String?   @unique
   passwordHash String?
@@ -113,6 +115,8 @@ model Clip {
   /// ~96 normalised peaks (0..1) for the waveform.
   peaks      Json
   engine     String
+  /// Audio files stored for this clip. Backend clips have one (mp3 from Google TTS, wav from cloned voices).
+  formats    String[] @default(["mp3", "wav"])
   createdAt  DateTime @default(now())
   expiresAt  DateTime
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)

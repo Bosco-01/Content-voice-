@@ -1,8 +1,8 @@
 /**
- * Plans, allowances and prices. Shared by server and client.
+ * Plan copy for the marketing pages, plus small shared helpers.
  *
- * PRICES AND ALLOWANCES ARE PLACEHOLDERS — the PRD leaves them to a separate pricing decision.
- * Change them here; every page and the checkout read from this file.
+ * The real plans, prices and token balances live on the ContentVoice backend (GET /api/v1/plans);
+ * the signed-in app reads them from there. FREE vs paid here only controls how long audio is kept.
  */
 export type PlanId = "FREE" | "CREATOR" | "BUSINESS";
 export type Period = "MONTHLY" | "ANNUAL";
@@ -75,35 +75,17 @@ export const PLANS: Record<PlanId, PlanInfo> = {
 };
 
 export const SALES_EMAIL = "hello@maekandex.com";
-export const MAX_SCRIPT = 20_000;
 
+/** Delivery styles for the cloned voice (the backend's "expression"). Google voices read naturally. */
 export const STYLES = [
-  { id: "natural", label: "Natural", paid: false },
-  { id: "calm", label: "Calm", paid: true },
-  { id: "energetic", label: "Energetic", paid: true },
-  { id: "formal", label: "Formal", paid: true },
+  { id: "natural", label: "Natural" },
+  { id: "calm", label: "Calm" },
+  { id: "energetic", label: "Energetic" },
 ] as const;
 export type StyleId = (typeof STYLES)[number]["id"];
 
 export function naira(kobo: number) {
   return "₦" + (kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 });
-}
-
-/** A paid plan whose period has ended counts as Free. */
-export function effectivePlan(u: { plan: PlanId; planEndsAt: Date | null }): PlanId {
-  if (u.plan === "FREE") return "FREE";
-  if (u.planEndsAt && u.planEndsAt.getTime() < Date.now()) return "FREE";
-  return u.plan;
-}
-
-/** Start of the current calendar month and of the next one, in Lagos time (UTC+1, no DST). */
-export function usageWindow(now = new Date()) {
-  const lagos = new Date(now.getTime() + 60 * 60 * 1000);
-  const y = lagos.getUTCFullYear();
-  const m = lagos.getUTCMonth();
-  const start = new Date(Date.UTC(y, m, 1) - 60 * 60 * 1000);
-  const resetsAt = new Date(Date.UTC(y, m + 1, 1) - 60 * 60 * 1000);
-  return { start, resetsAt };
 }
 
 /** Rough speaking time for a script, at ~15 characters per second. */
