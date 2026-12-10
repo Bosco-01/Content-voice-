@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { VoiceDTO } from "@/lib/voices";
 import { track } from "@/lib/track";
 import { useAudio, useLevelVar } from "./audio";
+import { useToast } from "./toast";
 import { Icon } from "./Icon";
 
 /** Play/pause with a ring that fills with playback progress. */
@@ -21,7 +22,13 @@ export function PlayButton({
   onPlay?: () => void;
 }) {
   const a = useAudio();
+  const toast = useToast();
   const mine = a.id === id;
+  // A sample that can't load (e.g. previews not switched on yet) says so instead of failing silently.
+  const failSeq = mine && a.error ? a.errorSeq : 0;
+  useEffect(() => {
+    if (failSeq) toast(`The ${label} isn't available yet. You can still pick this voice and generate.`, "error");
+  }, [failSeq, label, toast]);
   const playing = mine && a.playing;
   const loading = mine && a.loading;
   const progress = mine && a.duration ? a.time / a.duration : 0;

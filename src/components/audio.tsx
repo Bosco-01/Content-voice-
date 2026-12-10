@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
  *  - only one thing plays at a time (starting a preview stops the result, and vice versa)
  *  - a Web Audio analyser exposes the live loudness, which drives the orb and equalisers
  */
-type State = { id: string | null; playing: boolean; loading: boolean; time: number; duration: number; error: string | null };
+type State = { id: string | null; playing: boolean; loading: boolean; time: number; duration: number; error: string | null; /** Bumps on every failure, so each failed attempt can be reported. */ errorSeq: number };
 
 type Ctx = State & {
   toggle: (id: string, src: string) => void;
@@ -27,7 +27,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const analyser = useRef<AnalyserNode | null>(null);
   const levelRef = useRef(0);
   const bandsRef = useRef<number[]>(new Array(16).fill(0));
-  const [s, set] = useState<State>({ id: null, playing: false, loading: false, time: 0, duration: 0, error: null });
+  const [s, set] = useState<State>({ id: null, playing: false, loading: false, time: 0, duration: 0, error: null, errorSeq: 0 });
+  const failedRef = useRef(false);
   const idRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -44,7 +45,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     a.addEventListener("loadedmetadata", () => upd({ duration: isFinite(a.duration) ? a.duration : 0 }));
     a.addEventListener("timeupdate", () => upd({ time: a.currentTime }));
     a.addEventListener("ended", () => upd({ playing: false, time: 0 }));
-    a.addEventListener("error", () => upd({ playing: false, loading: false, error: "We couldn't play that audio. Check your connection and try again." }));
+    a.addEventListener("error", () => {
+      if (!a.getAttribute("src")) return; // clearing the source isn't a failure
+      failedRef.current = true;
+      set((p) => ({ ...p, playing: false, loading: false, error: "We couldn't play that audio.", errorSeq: p.errorSeq + 1 }));
+    });
 
     let raf = 0;
     const data = new Uint8Array(256);
@@ -98,8 +103,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const load = (id: string, src: string) => {
     const a = el.current!;
-    if (idRef.current !== id) {
+    // A new clip, or another try at one that failed: (re)load it.
+    if (idRef.current !== id || failedRef.current) {
       idRef.current = id;
+      failedRef.current = false;
       a.src = src;
       set((p) => ({ ...p, id, time: 0, duration: 0, loading: true, error: null }));
     }
@@ -110,7 +117,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     ensureGraph();
     ctx.current?.resume();
     const a = load(id, src);
-    a.play().catch(() => set((p) => ({ ...p, loading: false })));
+    a.play().catch((e: Error) => {
+      // AbortError = interrupted by another play/pause; the media "error" event reports load failures itself.
+      if (e.name === "AbortError" || failedRef.current) return set((p) => ({ ...p, loading: false }));
+      failedRef.current = true;
+      set((p) => ({ ...p, playing: false, loading: false, error: "We couldn't play that audio.", errorSeq: p.errorSeq + 1 }));
+    });
   }, []);
 
   const pause = useCallback(() => el.current?.pause(), []);
