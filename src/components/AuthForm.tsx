@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { track } from "@/lib/track";
+import { useAudio } from "./audio";
 import { Brand } from "./AppShell";
 import { gradAt, Ribbons } from "./brand";
 import { Logo } from "./Logo";
@@ -207,7 +208,7 @@ function Spinner() {
 
 function AuthVisual() {
   return (
-    <aside className="auth-visual" aria-hidden="true">
+    <aside className="auth-visual">
       <Ribbons className="auth-ribbons" />
       <div style={{ position: "relative", zIndex: 1 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>
@@ -225,16 +226,49 @@ function AuthVisual() {
           Nigerian English, 12 more accents — or your own voice. Every voice deserves to be heard.
         </p>
       </div>
-      <div className="card" style={{ position: "relative", zIndex: 1, padding: 18, display: "flex", alignItems: "center", gap: 14, backdropFilter: "blur(14px)", background: "color-mix(in srgb, var(--surface) 80%, transparent)" }}>
-        <span className="gen-circle is-ready" style={{ width: 48, height: 48, flexBasis: 48, margin: 0 }}>
-          <Icon name="play" size={20} />
-        </span>
-        <div className="eq is-idle" style={{ height: 34, flex: 1 }}>
+      <AuthSample />
+    </aside>
+  );
+}
+
+/** Plays the Nigerian (Lagos) voice sample, so people can hear ContentVoice before signing in. */
+function AuthSample() {
+  const a = useAudio();
+  const id = "sample:lagos";
+  const mine = a.id === id;
+  const playing = mine && a.playing;
+  const failed = mine && !!a.error;
+  return (
+    <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div className="card" style={{ padding: 18, display: "flex", alignItems: "center", gap: 14, backdropFilter: "blur(14px)", background: "color-mix(in srgb, var(--surface) 80%, transparent)" }}>
+        <button
+          type="button"
+          className={`gen-circle ${playing ? "" : "is-ready"}`}
+          style={{ width: 48, height: 48, flexBasis: 48, margin: 0 }}
+          aria-label={playing ? "Pause the Lagos voice sample" : "Play the Lagos voice sample"}
+          aria-pressed={playing}
+          onClick={() => {
+            if (!playing) track("preview_played", { voice: "lagos", from: "auth" });
+            a.toggle(id, "/api/voices/lagos/sample");
+          }}
+        >
+          {mine && a.loading ? (
+            <svg className="spin" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2.5" strokeDasharray="40 60" strokeLinecap="round" />
+            </svg>
+          ) : (
+            <Icon name={playing ? "pause" : "play"} size={20} />
+          )}
+        </button>
+        <div className={`eq ${playing ? "is-live" : "is-idle"}`} style={{ height: 34, flex: 1 }} aria-hidden="true">
           {Array.from({ length: 30 }, (_, i) => (
             <i key={i} style={{ height: `${Math.round(30 + Math.abs(Math.sin(i * 0.6)) * 70)}%`, background: gradAt(i / 29), ["--i" as string]: String(i) } as React.CSSProperties} />
           ))}
         </div>
       </div>
-    </aside>
+      <span className="muted" style={{ fontSize: 13 }} aria-live="polite">
+        {failed ? "Voice previews aren't switched on yet — sign in to try the studio." : playing ? "Lagos · Nigerian English" : "Hear Lagos, our Nigerian English voice"}
+      </span>
+    </div>
   );
 }

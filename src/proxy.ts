@@ -1,21 +1,44 @@
+import { jwtVerify } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Optimistic redirects from cookie presence only. Pages and APIs still verify the session.
+// Optimistic redirects based on the session cookie. Pages and APIs still verify the session with the backend.
 const APP = ["/studio", "/voices", "/history", "/plans", "/account"];
 const AUTH = ["/login", "/signup"];
+const COOKIE = "cv_session";
 
-export function proxy(request: NextRequest) {
+/**
+ * A cookie only counts if it is ours, unexpired and carries a backend token. Cookies from before
+ * the backend switch (no token inside) or signed with another secret would otherwise bounce people
+ * between /signup, /studio and /login.
+ */
+async function validSession(raw: string | undefined) {
+  const secret = process.env.AUTH_SECRET;
+  if (!raw || !secret) return false;
+  try {
+    const { payload } = await jwtVerify(raw, new TextEncoder().encode(secret), { audience: "cv" });
+    return typeof payload.sub === "string" && typeof payload.bt === "string";
+  } catch {
+    return false;
+  }
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const signedIn = request.cookies.has("cv_session");
+  const raw = request.cookies.get(COOKIE)?.value;
+  const signedIn = await validSession(raw);
+
+  let res: NextResponse;
   if (!signedIn && APP.some((p) => pathname.startsWith(p))) {
     const url = new URL("/login", request.url);
     url.searchParams.set("next", pathname + search);
-    return NextResponse.redirect(url);
+    res = NextResponse.redirect(url);
+  } else if (signedIn && AUTH.includes(pathname) && !request.nextUrl.searchParams.has("next")) {
+    res = NextResponse.redirect(new URL("/studio", request.url));
+  } else {
+    res = NextResponse.next();
   }
-  if (signedIn && AUTH.includes(pathname) && !request.nextUrl.searchParams.has("next")) {
-    return NextResponse.redirect(new URL("/studio", request.url));
-  }
-  return NextResponse.next();
+  if (raw && !signedIn) res.cookies.delete(COOKIE);
+  return res;
 }
 
 export const config = {

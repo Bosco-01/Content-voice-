@@ -6,7 +6,7 @@ import { signIn } from "@/lib/signin";
 
 const Body = z.object({
   email: z.string().trim().toLowerCase().email("Enter an email like name@example.com."),
-  password: z.string().min(8, "Use at least 8 characters for your password.").max(200),
+  password: z.string().min(8, "Use at least 8 characters for your password.").max(128, "Passwords can be up to 128 characters."),
   name: z.string().trim().max(80).optional(),
 });
 

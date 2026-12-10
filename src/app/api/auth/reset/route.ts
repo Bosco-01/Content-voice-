@@ -8,8 +8,8 @@ const email = z.string().trim().toLowerCase().email("Enter an email like name@ex
 const Start = z.object({ email });
 const Confirm = z.object({
   email,
-  code: z.string().trim().min(4, "Enter the code from the email.").max(64),
-  password: z.string().min(8, "Use at least 8 characters for your password.").max(200),
+  code: z.string().trim().min(1, "Enter the code from the email.").max(256),
+  password: z.string().min(8, "Use at least 8 characters for your password.").max(128, "Passwords can be up to 128 characters."),
 });
 
 /** POST {email} → the backend emails a reset code.  PUT {email,code,password} → sets the password and signs in. */

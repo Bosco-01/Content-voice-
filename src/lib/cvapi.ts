@@ -67,6 +67,10 @@ export type ApiResult<T> =
 function errorText(status: number, body: unknown): string {
   const b = body as { detail?: unknown; error?: unknown; message?: unknown } | null;
   const raw = b?.detail ?? b?.error ?? b?.message;
+  if (status >= 500) {
+    if (typeof raw === "string" && /model or table not found/i.test(raw)) return "The voice service isn't ready yet. Please try again shortly.";
+    return "The voice service is having a problem right now. Nothing was charged — please try again shortly.";
+  }
   if (typeof raw === "string" && raw.trim()) {
     if (raw === "Invalid request") return "Some details are missing or invalid. Check the form and try again.";
     if (raw === "Internal Server Error") return "The voice service had a problem. Nothing was charged — please try again shortly.";

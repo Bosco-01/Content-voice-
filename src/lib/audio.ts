@@ -124,9 +124,9 @@ const MP3_BITRATES: Record<string, number[]> = {
 const MP3_RATES: Record<number, number[]> = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
 
 /**
- * Duration and waveform for an MP3 without decoding it. Walks the Layer III frames; each
- * frame's part2_3_length (bits spent on the first granule) tracks loudness closely enough
- * to draw the waveform, and is near zero in silence.
+ * Duration and waveform for an MP3 without decoding it. Walks the Layer III frames and reads
+ * each frame's global_gain (the encoder's loudness step, 1.5 dB each) for the waveform:
+ * it follows speech closely and drops to near zero in silence.
  */
 export function analyseMp3(buf: Uint8Array, buckets = 96): { durationMs: number; peaks: number[] } {
   let i = 0;
@@ -162,12 +162,11 @@ export function analyseMp3(buf: Uint8Array, buckets = 96): { durationMs: number;
       continue;
     }
     seconds += spf / rate;
-    // part2_3_length starts after main_data_begin + private bits (+ scfsi on MPEG1).
-    const skip = ver === 3 ? (mono ? 18 : 20) : mono ? 9 : 10;
+    // global_gain follows main_data_begin + private bits (+ scfsi on MPEG1), part2_3_length (12) and big_values (9).
+    const bit = (ver === 3 ? (mono ? 18 : 20) : mono ? 9 : 10) + 21;
     const side = i + 4 + (crc ? 2 : 0);
-    const bit = skip;
-    const word = (buf[side + (bit >> 3)] << 16) | (buf[side + (bit >> 3) + 1] << 8) | buf[side + (bit >> 3) + 2];
-    energy.push((word >> (24 - 12 - (bit & 7))) & 0xfff);
+    const word = (buf[side + (bit >> 3)] << 8) | buf[side + (bit >> 3) + 1];
+    energy.push((word >> (16 - 8 - (bit & 7))) & 0xff);
     i += len;
   }
   if (!energy.length) return { durationMs: 0, peaks: [] };
@@ -177,9 +176,9 @@ export function analyseMp3(buf: Uint8Array, buckets = 96): { durationMs: number;
     const to = Math.max(from + 1, Math.floor((b + 1) * size));
     return Math.max(...energy.slice(from, to));
   });
-  const floor = Math.min(...raw);
-  const top = Math.max(floor + 1, ...raw);
-  return { durationMs: Math.round(seconds * 1000), peaks: raw.map((v) => Math.round(Math.sqrt((v - floor) / (top - floor)) * 100) / 100) };
+  // Gain is logarithmic (1.5 dB a step). Show the top 36 dB (24 steps), like a dB-scaled meter.
+  const top = Math.max(...raw);
+  return { durationMs: Math.round(seconds * 1000), peaks: raw.map((g) => Math.round(Math.max(0, Math.min(1, (g - (top - 24)) / 24)) * 100) / 100) };
 }
 
 /** "wav" | "mp3" | null from the first bytes. */

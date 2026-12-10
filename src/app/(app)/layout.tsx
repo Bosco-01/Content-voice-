@@ -5,8 +5,8 @@ import { usageFrom } from "@/lib/usage";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
-  // "next" stops the proxy bouncing a stale cookie straight back here.
-  if (!user) redirect("/login?next=/studio");
+  // The backend refused the session (expired or revoked): clear the cookie, then log in again.
+  if (!user) redirect("/api/auth/logout?next=/studio");
   return (
     <AppShell usage={usageFrom(user.quota)} planName={user.planName} who={user.name || user.email || "Signed in"}>
       {children}

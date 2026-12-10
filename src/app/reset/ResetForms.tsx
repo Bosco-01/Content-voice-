@@ -67,7 +67,7 @@ export function RequestReset() {
             <label className="label" htmlFor="code">
               Code from the email
             </label>
-            <input id="code" className="input" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.trim())} aria-invalid={err.includes("code")} />
+            <input id="code" className="input" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.trim())} placeholder="Paste the code from the email" aria-invalid={err.includes("code")} />
           </div>
           <div className="field">
             <label className="label" htmlFor="pw">

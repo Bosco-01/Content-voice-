@@ -4,7 +4,7 @@ import { api } from "@/lib/cvapi";
 
 const Body = z.object({
   current: z.string().min(1, "Enter your current password."),
-  next: z.string().min(8, "Use at least 8 characters for your new password.").max(200),
+  next: z.string().min(8, "Use at least 8 characters for your new password.").max(128, "Passwords can be up to 128 characters."),
 });
 
 export async function POST(req: Request) {
