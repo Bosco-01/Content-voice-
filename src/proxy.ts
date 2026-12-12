@@ -22,8 +22,36 @@ async function validSession(raw: string | undefined) {
   }
 }
 
+async function validAdmin(raw: string | undefined) {
+  const secret = process.env.AUTH_SECRET;
+  if (!raw || !secret) return false;
+  try {
+    const { payload } = await jwtVerify(raw, new TextEncoder().encode(secret), { audience: "cv-admin" });
+    return typeof payload.bt === "string";
+  } catch {
+    return false;
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // Admin panel: its own sign-in (admins are separate accounts on the backend).
+  if (pathname.startsWith("/admin")) {
+    const rawAdmin = request.cookies.get("cv_admin")?.value;
+    const admin = await validAdmin(rawAdmin);
+    let res: NextResponse;
+    if (!admin && pathname !== "/admin/login") {
+      const url = new URL("/admin/login", request.url);
+      url.searchParams.set("next", pathname + search);
+      res = NextResponse.redirect(url);
+    } else if (admin && pathname === "/admin/login") {
+      res = NextResponse.redirect(new URL("/admin", request.url));
+    } else res = NextResponse.next();
+    if (rawAdmin && !admin) res.cookies.delete("cv_admin");
+    return res;
+  }
+
   const raw = request.cookies.get(COOKIE)?.value;
   const signedIn = await validSession(raw);
 
@@ -42,5 +70,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/studio/:path*", "/voices/:path*", "/history/:path*", "/plans/:path*", "/account/:path*", "/login", "/signup"],
+  matcher: ["/admin", "/admin/:path*", "/studio/:path*", "/voices/:path*", "/history/:path*", "/plans/:path*", "/account/:path*", "/login", "/signup"],
 };

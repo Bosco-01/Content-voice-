@@ -35,8 +35,10 @@ export function AppShell({
   usage,
   planName,
   who,
+  isAdmin = false,
 }: {
   children: React.ReactNode;
+  isAdmin?: boolean;
   usage: UsageView;
   planName: string;
   who: string;
@@ -61,6 +63,12 @@ export function AppShell({
               {n.href === "/history" && planName === "Free" && <span className="badge nav-badge">Pro</span>}
             </Link>
           ))}
+          {isAdmin && (
+            <Link href="/admin" className="nav-admin">
+              <Icon name="settings" size={19} />
+              Admin panel
+            </Link>
+          )}
         </nav>
         <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
           <UsageMeter usage={usage} plan={planName} />
@@ -85,6 +93,11 @@ export function AppShell({
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <UsageMeter usage={usage} plan={planName} compact />
+            {isAdmin && (
+              <Link href="/admin" className="btn btn-ghost btn-sm show-tablet" aria-label="Admin panel">
+                Admin
+              </Link>
+            )}
             <ThemeToggle />
             <Link href="/account" className="avatar" aria-label="Settings" title={who}>
               {initials(who)}

@@ -79,9 +79,16 @@ export const currentUser = cache(async () => {
     phone: null as string | null,
     plan: planIdFor(quota),
     planName: quota.plan,
+    /** Set once the backend exposes an admin flag on /auth/me (is_admin / is_superadmin / role). */
+    isAdmin: isAdminProfile(me.data),
     quota,
     token: s.token,
   };
 });
+
+function isAdminProfile(d: unknown) {
+  const o = (d ?? {}) as Record<string, unknown>;
+  return o.is_admin === true || o.is_superadmin === true || o.role === "admin" || o.role === "superadmin";
+}
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
