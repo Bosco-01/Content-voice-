@@ -24,6 +24,6 @@ export async function POST(req: Request) {
   const token = (d.access_token ?? d.token) as string | undefined;
   if (!token) return fail(502, "The admin login didn't return a session. Please try again.");
   const me = await api("/api/admin/me", { token });
-  await createAdminSession(token, Number(d.expires_in) || 3600, adminInfoFrom(me.ok ? me.data : d, email));
+  await createAdminSession(token, Number(d.expires_in) || 3600, adminInfoFrom(me.ok ? me.data : d, email), typeof d.refresh_token === "string" ? d.refresh_token : undefined);
   return ok({ ok: true });
 }

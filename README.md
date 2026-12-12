@@ -16,7 +16,7 @@ One Next.js 16 app — the website plus a thin server layer (API routes in `src/
 | Plans, token balance, payments, ledger | Clip history, favourites, analytics events |
 | Speech generation (Google TTS accents, cloned voice), voice profiles, API keys | The voice catalogue and stored audio files |
 
-All backend calls go through `src/lib/cvapi.ts`, on the server only. The backend's access token sits inside our signed, httpOnly `cv_session` cookie and never reaches browser scripts. **The token lasts 1 hour and the backend has no refresh endpoint yet, so people sign in again after an hour.** Once the backend adds refresh, renew the token in `src/lib/session.ts`.
+All backend calls go through `src/lib/cvapi.ts`, on the server only. The backend's access token sits inside our signed, httpOnly `cv_session` cookie and never reaches browser scripts. The access token lasts 24 hours; the cookie also holds the backend's 30-day, single-use refresh token, and `src/proxy.ts` swaps it for a new pair when under 2 hours are left (`src/lib/session-cookie.ts`). Admins (`cv_admin`) work the same way through `/api/admin/refresh`.
 
 - **Landing** — hero demo, use cases, voice library with previews, how it works, pricing, plain-language licence.
 - **Sign up / log in** — email + password against the backend. Password reset sends a code by email (backend), entered on `/reset`. A script typed before signing up is kept.
@@ -80,7 +80,7 @@ Dockerfile build. Set the env vars from `.env.example`, mount a volume at `/data
 
 ## Open items
 
-- Backend: a token refresh endpoint (sessions end after 1 hour today); generation currently returns 500 on the backend; the speech response format isn't documented, so `src/lib/speech.ts` accepts raw audio, a URL or base64.
+- Backend: every admin write (user status, tokens, plan change, API-key revoke, new plan) returns 500 as of 2026-12-12, and the audit log is empty; the panel shows the error and is ready once that's fixed.
 - Marketing prices on `/pricing` (`src/lib/plans.ts`) are a guide; the signed-in Plans page shows the backend's real plans.
 - Yorùbá and Igbo once the backend enables them (`GET /api/v1/voices` → `languages`).
 - Legal review of `/licence`, including consent wording for cloned voices.

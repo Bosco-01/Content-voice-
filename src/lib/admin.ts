@@ -1,33 +1,20 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { SignJWT, jwtVerify } from "jose";
 import { api, type ApiResult } from "./cvapi";
+import { ADMIN_COOKIE, cookieOptions, readSessionValue, signSession } from "./session-cookie";
 
 /**
  * Admin sessions. On the ContentVoice backend, admins are separate accounts with their own
  * login (/api/admin/login) and token, so the admin panel keeps its own signed cookie.
  */
-export const ADMIN_COOKIE = "cv_admin";
-export const ADMIN_AUD = "cv-admin";
+export { ADMIN_COOKIE };
 
 export type AdminInfo = { email: string; name: string; superadmin: boolean };
 
-function secret() {
-  const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 16) throw new Error("AUTH_SECRET must be set (16+ chars)");
-  return new TextEncoder().encode(s);
-}
-
-export async function createAdminSession(token: string, expiresInSec: number, info: AdminInfo) {
-  const maxAge = Math.max(60, Math.min(expiresInSec - 30, 60 * 60 * 12));
-  const jwt = await new SignJWT({ bt: token, em: info.email, nm: info.name, su: info.superadmin })
-    .setProtectedHeader({ alg: "HS256" })
-    .setAudience(ADMIN_AUD)
-    .setIssuedAt()
-    .setExpirationTime(`${maxAge}s`)
-    .sign(secret());
-  (await cookies()).set(ADMIN_COOKIE, jwt, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge });
+export async function createAdminSession(token: string, expiresInSec: number, info: AdminInfo, refreshToken?: string) {
+  const { value, maxAge } = await signSession("admin", { bt: token, rt: refreshToken, em: info.email, nm: info.name, su: info.superadmin }, expiresInSec);
+  (await cookies()).set(ADMIN_COOKIE, value, cookieOptions(maxAge));
 }
 
 export async function destroyAdminSession() {
@@ -36,15 +23,8 @@ export async function destroyAdminSession() {
 
 /** The signed-in admin (from the cookie only; the backend still checks every call). */
 export const readAdmin = cache(async (): Promise<(AdminInfo & { token: string }) | null> => {
-  const raw = (await cookies()).get(ADMIN_COOKIE)?.value;
-  if (!raw) return null;
-  try {
-    const { payload } = await jwtVerify(raw, secret(), { audience: ADMIN_AUD });
-    if (typeof payload.bt !== "string") return null;
-    return { token: payload.bt, email: String(payload.em ?? ""), name: String(payload.nm ?? ""), superadmin: payload.su === true };
-  } catch {
-    return null;
-  }
+  const s = await readSessionValue("admin", (await cookies()).get(ADMIN_COOKIE)?.value);
+  return s ? { token: s.bt, email: String(s.em ?? ""), name: String(s.nm ?? ""), superadmin: s.su === true } : null;
 });
 
 /** Calls the backend admin API (/api/admin/...) as the signed-in admin. */

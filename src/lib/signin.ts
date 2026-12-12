@@ -12,6 +12,6 @@ export async function signIn(email: string, password: string): Promise<{ status:
     return { status: r.ok ? 502 : r.status, error: r.ok ? "The voice service sent an unexpected reply. Please try again." : r.error };
   }
   const local = await upsertLocalUser(r.data.user);
-  await createSession(local.id, r.data.access_token, r.data.expires_in || 3600);
+  await createSession(local.id, r.data.access_token, r.data.expires_in || 3600, r.data.refresh_token);
   return null;
 }

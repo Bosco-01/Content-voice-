@@ -25,7 +25,7 @@ export default async function AdminLedger({ searchParams }: { searchParams: Prom
           </form>
         }
       >
-        <DataTable rows={rows} empty="No entries." rowHref={(e) => (e.user_id ? `/admin/users/${e.user_id}` : "#")} />
+        <DataTable rows={rows} columns={rows.length && "units_delta" in rows[0] ? ["user_id", "created_at", "type", "token_source", "units_delta", "balance_after", "description"] : undefined} empty="No entries." rowHref={(e) => (e.user_id ? `/admin/users/${e.user_id}` : "#")} />
         <Pager base={user ? `/admin/ledger?user=${user}` : "/admin/ledger"} offset={offset} limit={LIMIT} total={r.ok ? totalOf(r.data) : null} count={rows.length} />
       </Section>
     </>

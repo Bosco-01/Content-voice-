@@ -16,7 +16,11 @@ export default async function AdminUser({ params, searchParams }: { params: Prom
   const raw = (u.ok && u.data) || {};
   const user = ((raw as { user?: unknown }).user ?? raw) as Record<string, unknown>;
   const quota = (user.quota ?? (raw as { quota?: unknown }).quota ?? null) as Record<string, unknown> | null;
-  const scalars = Object.entries(user).filter(([k, v]) => (v === null || typeof v !== "object") && !/password|hash|secret/i.test(k));
+  const plan = user.plan && typeof user.plan === "object" ? (user.plan as Record<string, unknown>) : null;
+  const scalars: [string, unknown][] = [
+    ...(plan ? [["plan", `${String(plan.name ?? "")}${plan.id !== undefined ? ` (#${plan.id})` : ""}`] as [string, unknown]] : []),
+    ...Object.entries(user).filter(([k, v]) => (v === null || typeof v !== "object") && !/password|hash|secret/i.test(k)),
+  ];
   const active = user.is_active !== false;
   return (
     <>
@@ -35,6 +39,9 @@ export default async function AdminUser({ params, searchParams }: { params: Prom
               <KV items={Object.entries(quota).filter(([, v]) => v === null || typeof v !== "object")} />
             </Section>
           )}
+          <Section title="Ledger" aside={<Link className="btn btn-ghost btn-sm" href={`/admin/ledger?user=${uid}`}>Open ledger</Link>}>
+            <p className="muted" style={{ fontSize: 14 }}>Every token this user has been given or spent.</p>
+          </Section>
           <Section title="Actions">
             <UserActions id={id} active={active} plans={plans.ok ? rowsOf(plans.data) : []} />
           </Section>

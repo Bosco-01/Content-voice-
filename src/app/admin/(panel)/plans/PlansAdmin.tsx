@@ -9,9 +9,12 @@ const NUMBERS: [string, string, number, string?][] = [
   ["monthly_allowance", "Tokens a month", 1000],
   ["free_token_allowance", "Free tokens", 0],
   ["max_words_per_request", "Max words per generation", 1000],
-  ["gtts_characters_per_unit", "Google voice: characters per token", 100],
-  ["free_gtts_characters_per_unit", "Google voice: characters per free token", 10],
-  ["clone_characters_per_unit", "Own voice: characters per token", 1],
+  ["gtts_characters_per_unit", "Google voice: characters…", 100, "…that cost the tokens below"],
+  ["gtts_tokens_per_unit", "…cost this many tokens", 1],
+  ["free_gtts_characters_per_unit", "Google voice, free tokens: characters…", 10],
+  ["free_gtts_tokens_per_unit", "…cost this many free tokens", 1],
+  ["clone_characters_per_unit", "Own voice: characters…", 1],
+  ["clone_tokens_per_unit", "…cost this many tokens", 1],
   ["preview_character_limit", "Preview character limit (max 100)", 100],
   ["preview_unit_cost", "Preview cost (tokens)", 10],
 ];
@@ -21,6 +24,7 @@ const FLAGS: [string, string, boolean][] = [
   ["is_default", "Default for new users", false],
   ["gtts_enabled", "Google voices", true],
   ["clone_enabled", "Own (cloned) voice", true],
+  ["librosa_enabled", "Librosa engine", true],
   ["developer_api_enabled", "Developer API", true],
   ["preview_enabled", "Previews", true],
 ];
@@ -37,15 +41,26 @@ export function PlansAdmin({ plans }: { plans: Row[] }) {
   const { call, busy } = useAdminCall();
   const [editing, setEditing] = useState<string | null>(null);
   const [f, setF] = useState<Form>(blank);
+  /** The plan as loaded, so an edit sends only what changed (the list doesn't return every field). */
+  const [orig, setOrig] = useState<Form | null>(null);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const body: Record<string, unknown> = { name: String(f.name).trim(), currency: String(f.currency).trim().toUpperCase() };
     for (const [k] of NUMBERS) body[k] = Number(f[k]);
     for (const [k] of FLAGS) body[k] = !!f[k];
+    if (editing && orig) {
+      for (const k of Object.keys(body)) if (String(body[k]) === String(k === "currency" ? String(orig[k]).toUpperCase() : orig[k])) delete body[k];
+      if (!Object.keys(body).length) {
+        setEditing(null);
+        setF(blank());
+        return;
+      }
+    }
     const ok = editing ? await call("PATCH", `/plans/${editing}`, body, "Plan saved.") : await call("POST", "/plans", body, "Plan created.");
     if (ok) {
       setEditing(null);
+      setOrig(null);
       setF(blank());
     }
   };
@@ -63,6 +78,7 @@ export function PlansAdmin({ plans }: { plans: Row[] }) {
               onClick={() => {
                 setEditing(String(p.id));
                 setF(fromPlan(p));
+                setOrig(fromPlan(p));
                 document.getElementById("plan-form")?.scrollIntoView({ behavior: "smooth" });
               }}
             >

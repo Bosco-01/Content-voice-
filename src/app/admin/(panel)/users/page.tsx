@@ -39,7 +39,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
 
 /** Prefer the useful columns when they exist; otherwise let the table choose. */
 function pickColumns(rows: Record<string, unknown>[]) {
-  const want = ["email", "full_name", "plan", "plan_name", "is_active", "tokens_remaining", "free_tokens_remaining", "created_at", "id"];
+  const want = ["email", "full_name", "plan", "plan_name", "is_active", "free_tokens_available", "tokens_available", "has_developer_api_key", "created_at", "id"];
   const have = new Set(rows.flatMap((r) => Object.keys(r)));
   const cols = want.filter((k) => have.has(k));
   return cols.length >= 2 ? cols : undefined;

@@ -1,38 +1,21 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { SignJWT, jwtVerify } from "jose";
 import { api, type BackendUser, type Quota } from "./cvapi";
 import { prisma } from "./db";
 import type { PlanId } from "./plans";
+import { cookieOptions, readSessionValue, signSession, USER_COOKIE } from "./session-cookie";
 
 /**
- * The session cookie carries our local user id plus the backend access token (signed, httpOnly).
- * The backend token lives 1 hour and the backend has no refresh endpoint yet, so the session
- * lasts as long as the token; after that the user signs in again.
+ * The session cookie carries our local user id plus the backend tokens (signed, httpOnly).
+ * The proxy renews the backend access token with the refresh token before it runs out
+ * (see session-cookie.ts), so a session lasts up to 30 days from the last visit.
  */
-export const SESSION_COOKIE = "cv_session";
+export const SESSION_COOKIE = USER_COOKIE;
 
-function secret() {
-  const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 16) throw new Error("AUTH_SECRET must be set (16+ chars)");
-  return new TextEncoder().encode(s);
-}
-
-export async function createSession(userId: string, backendToken: string, expiresInSec: number) {
-  const maxAge = Math.max(60, Math.min(expiresInSec - 30, 60 * 60 * 24 * 30));
-  const token = await new SignJWT({ sub: userId, aud: "cv", bt: backendToken })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${maxAge}s`)
-    .sign(secret());
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge,
-  });
+export async function createSession(userId: string, backendToken: string, expiresInSec: number, refreshToken?: string) {
+  const { value, maxAge } = await signSession("user", { sub: userId, bt: backendToken, rt: refreshToken }, expiresInSec);
+  (await cookies()).set(SESSION_COOKIE, value, cookieOptions(maxAge));
 }
 
 export async function destroySession() {
@@ -40,15 +23,8 @@ export async function destroySession() {
 }
 
 const readSession = cache(async (): Promise<{ userId: string; token: string } | null> => {
-  const raw = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!raw) return null;
-  try {
-    const { payload } = await jwtVerify(raw, secret(), { audience: "cv" });
-    if (typeof payload.sub !== "string" || typeof payload.bt !== "string") return null;
-    return { userId: payload.sub, token: payload.bt };
-  } catch {
-    return null;
-  }
+  const s = await readSessionValue("user", (await cookies()).get(SESSION_COOKIE)?.value);
+  return s?.sub ? { userId: s.sub, token: s.bt } : null;
 });
 
 /** Links a backend account to a local row (for clip history and favourites). */
