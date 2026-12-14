@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Field, grid, useAdminCall, type Row } from "../../ui";
+import { Field, grid, type Row } from "../../ui";
+import { useAdminCall } from "../../call";
 
 function PlanSelect({ plans, value, onChange, allowNone }: { plans: Row[]; value: string; onChange: (v: string) => void; allowNone?: boolean }) {
   return (

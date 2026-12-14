@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { DataTable, Field, grid, useAdminCall, type Row } from "../../ui";
+import { DataTable, Field, grid, type Row } from "../../ui";
+import { useAdminCall } from "../../call";
 
 /** Fields from the backend's CreatePlanInput / UpdatePlanInput, with its defaults. */
 const NUMBERS: [string, string, number, string?][] = [

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { DataTable, Field, grid, useAdminCall, type Row } from "../../ui";
+import { DataTable, Field, grid, type Row } from "../../ui";
+import { useAdminCall } from "../../call";
 
 export function PresetsAdmin({ presets }: { presets: Row[] }) {
   const { call, busy } = useAdminCall();

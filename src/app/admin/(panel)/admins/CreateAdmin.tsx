@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Field, grid, useAdminCall } from "../../ui";
+import { Field, grid } from "../../ui";
+import { useAdminCall } from "../../call";
 
 export function CreateAdmin({ superadmin }: { superadmin: boolean }) {
   const { call, busy } = useAdminCall();
