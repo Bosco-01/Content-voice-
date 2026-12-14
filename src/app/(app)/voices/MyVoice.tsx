@@ -17,8 +17,12 @@ const STATUS: Record<string, { label: string; tone: string; text: string }> = {
   unknown: { label: "Unknown", tone: "", text: "We couldn't check your voice right now. You can still upload a recording." },
 };
 
+export type Recording = { id: number; name: string; status: string; createdAt: string | null };
+
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "");
+
 /** Records (or uploads) a short sample so the backend can clone the user's voice. */
-export function MyVoice({ status: initial, enabled }: { status: string; enabled: boolean }) {
+export function MyVoice({ status: initial, enabled, recordings: initialRecordings = [] }: { status: string; enabled: boolean; recordings?: Recording[] }) {
   const router = useRouter();
   const toast = useToast();
   const [status, setStatus] = useState(initial);
@@ -26,6 +30,8 @@ export function MyVoice({ status: initial, enabled }: { status: string; enabled:
   const [secs, setSecs] = useState(0);
   const [take, setTake] = useState<Blob | null>(null);
   const [busy, setBusy] = useState(false);
+  const [recordings, setRecordings] = useState(initialRecordings);
+  const [deleting, setDeleting] = useState<number | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const previewUrl = useRef<string>("");
@@ -72,8 +78,22 @@ export function MyVoice({ status: initial, enabled }: { status: string; enabled:
     setBusy(false);
     if (!res.ok) return toast(data.error ?? "Upload failed. Please try again.", "error");
     setStatus(data.status ?? "processing");
+    if (Array.isArray(data.recordings)) setRecordings(data.recordings);
     setTake(null);
     toast("Got it — your voice is on its way.", "ok");
+    router.refresh();
+  };
+
+  const remove = async (r: Recording) => {
+    if (!confirm(`Delete "${r.name}"? Clips you already made keep their audio.`)) return;
+    setDeleting(r.id);
+    const res = await fetch(`/api/voice-profile?id=${r.id}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    setDeleting(null);
+    if (!res.ok) return toast(data.error ?? "Couldn't delete that recording. Please try again.", "error");
+    setRecordings(Array.isArray(data.recordings) ? data.recordings : recordings.filter((x) => x.id !== r.id));
+    if (data.status) setStatus(data.status);
+    toast("Recording deleted.", "ok");
     router.refresh();
   };
 
@@ -134,6 +154,27 @@ export function MyVoice({ status: initial, enabled }: { status: string; enabled:
                 {busy ? "Uploading…" : "Use this recording"}
               </button>
               {secs < 5 && <span className="dim" style={{ fontSize: 13 }}>Record at least 5 seconds.</span>}
+            </div>
+          )}
+          {recordings.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <h3 style={{ fontSize: 14, fontWeight: 650 }}>Your recordings</h3>
+              {recordings.map((r) => (
+                <div key={r.id} className="notice" style={{ margin: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <Icon name="mic" size={16} />
+                  <span style={{ flex: 1, minWidth: 140 }}>
+                    {r.name}
+                    <span className="dim" style={{ fontSize: 12 }}>
+                      {" "}
+                      · {r.status}
+                      {r.createdAt ? ` · ${when(r.createdAt)}` : ""}
+                    </span>
+                  </span>
+                  <button className="btn btn-quiet btn-sm" onClick={() => remove(r)} disabled={deleting !== null}>
+                    {deleting === r.id ? "Deleting…" : "Delete"}
+                  </button>
+                </div>
+              ))}
             </div>
           )}
           <p className="dim" style={{ fontSize: 12 }}>Only record your own voice, or a voice you have written permission to use.</p>

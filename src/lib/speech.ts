@@ -8,13 +8,18 @@ export const EXPRESSIONS = ["natural", "calm", "energetic"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
 export type SpeechRequest =
-  | { engine: "gtts"; text: string; tld: string; slow: boolean }
-  | { engine: "clone"; text: string; speed: number; expression: Expression };
+  /** speed: 1 = normal pace; 0.75 reads slowly; above 1 reads faster. */
+  | { engine: "gtts"; text: string; language: string; tld: string; speed: number }
+  /** voiceId: a voice bought in the voice shop; without it, the user's own recorded voice. */
+  | { engine: "clone"; text: string; speed: number; expression: Expression; voiceId?: number };
 
 export type Speech = { audio: Buffer; format: AudioFormat; durationMs: number; peaks: number[]; engine: string; meta: Record<string, unknown> };
 export type SpeechResult = { ok: true; speech: Speech } | { ok: false; status: number; error: string };
 
 const snapSpeed = (s: number) => CLONE_SPEEDS.reduce((best, v) => (Math.abs(v - s) < Math.abs(best - s) ? v : best), 1 as number);
+
+/** Slow uses the backend's slow reading; faster speeds use its 0–2 speed (0 = normal). */
+const gttsPace = (speed: number) => (speed < 0.9 ? { slow: true } : speed > 1.05 ? { speed: Math.min(2, speed) } : {});
 
 /** Finds the audio in a JSON reply: a URL or base64, under whatever key the backend uses. */
 function audioRef(data: unknown): { url?: string; base64?: string } {
@@ -75,8 +80,8 @@ export async function synthesize(req: SpeechRequest, auth: { token?: string; api
   const path = req.engine === "gtts" ? `${base}/gtts/speech` : `${base}/speech`;
   const json =
     req.engine === "gtts"
-      ? { text: req.text, language: "en", tld: req.tld, slow: req.slow }
-      : { text: req.text, language: "en", speed: snapSpeed(req.speed), expression: req.expression };
+      ? { text: req.text, language: req.language, tld: req.tld, ...gttsPace(req.speed) }
+      : { text: req.text, language: "en", speed: snapSpeed(req.speed), expression: req.expression, ...(req.voiceId ? { voice_id: req.voiceId } : {}) };
   const r = await api<Record<string, unknown>>(path, { ...auth, json, idempotent: true, timeoutMs: 240_000 });
   if (!r.ok) return r;
 

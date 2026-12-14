@@ -26,7 +26,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
     let job = inflight.get(key);
     if (!job) {
       job = (async () => {
-        const r = await synthesize({ engine: "gtts", text: voice.sampleText, tld: voice.engineVoice, slow: false }, { apiKey });
+        const r = await synthesize({ engine: "gtts", text: voice.sampleText, language: "en", tld: voice.engineVoice, speed: 1 }, { apiKey });
         if (!r.ok) {
           console.error("[sample]", slug, r.status, r.error);
           return null;

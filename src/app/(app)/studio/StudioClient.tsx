@@ -28,15 +28,25 @@ type PlanView = {
   cloneEnabled: boolean;
   commercial: boolean;
   voiceProfile: string;
+  /** Free previews (standard voices): on or off, and the fewest words they need. */
+  previews: boolean;
+  previewWords: number;
 };
+
+type Language = { code: string; name: string; accents: { name: string; tld: string }[] };
+
+/** The backend keeps the latest clip editable for 20 minutes. */
+const EDIT_WINDOW_MS = 19 * 60_000;
 
 const DRAFT_KEY = "cv-draft";
 const VOICE_KEY = "cv-voice";
-/** Google voices read at normal speed or slowly; the cloned voice has three speeds. */
+/** Speeds for standard voices and for the cloned voice. */
 const SPEEDS = {
   gtts: [
     { v: 1, label: "Normal" },
     { v: 0.75, label: "Slow" },
+    { v: 1.25, label: "Fast" },
+    { v: 1.5, label: "Faster" },
   ],
   clone: [
     { v: 1, label: "Normal" },
@@ -87,7 +97,9 @@ export function StudioClient({
   initialClip,
   initialVoice,
   plan,
+  languages,
 }: {
+  languages: Language[];
   voices: VoiceDTO[];
   initialUsage: UsageView;
   initialClip: ClipDTO | null;
@@ -113,6 +125,10 @@ export function StudioClient({
   const [error, setError] = useState<{ text: string; upgrade?: boolean; setup?: boolean } | null>(null);
   const [sheet, setSheet] = useState(false);
   const [justDone, setJustDone] = useState(false);
+  const [langCode, setLangCode] = useState("en");
+  const [accentTld, setAccentTld] = useState("");
+  const [previewing, setPreviewing] = useState(false);
+  const [editable, setEditable] = useState<{ engine: "gtts" | "clone"; until: number } | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const filter = useVoiceFilter(voices);
 
@@ -129,7 +145,7 @@ export function StudioClient({
   }, [text]);
 
   const voice = voices.find((v) => v.slug === voiceSlug) ?? voices[0];
-  const locked = useCallback((v: VoiceDTO) => v.kind === "clone" && !plan.cloneEnabled, [plan.cloneEnabled]);
+  const locked = useCallback((v: VoiceDTO) => v.kind === "clone" && !v.shopId && !plan.cloneEnabled, [plan.cloneEnabled]);
   const chars = text.trim().length;
   const words = countWords(text);
   const isClone = voice?.kind === "clone";
@@ -139,6 +155,11 @@ export function StudioClient({
   const over = cost > usage.left;
   const tooLong = words > maxWords;
   const speeds = SPEEDS[isClone ? "clone" : "gtts"];
+  // Standard voices can read in other languages; the voice card sets the English accent.
+  const language = languages.find((l) => l.code === langCode) ?? languages[0];
+  const foreign = !isClone && !!language && language.code !== "en";
+  const accent = foreign ? (language.accents.find((a) => a.tld === accentTld) ?? language.accents[0]) : null;
+  const langPick = foreign && accent ? { language: language.code, tld: accent.tld } : {};
   const shownSpeed = speeds.some((s) => s.v === speed) ? speed : 1;
 
   // Accent options come from the catalogue: "Nigerian English", "Ghanaian English", "Your own voice"…
@@ -220,7 +241,7 @@ export function StudioClient({
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voice: voice.slug, text, speed: shownSpeed, style: isClone ? style : "natural" }),
+        body: JSON.stringify({ voice: voice.slug, text, speed: shownSpeed, style: isClone ? style : "natural", ...langPick }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -235,6 +256,7 @@ export function StudioClient({
         data.clip = { ...data.clip, inline: undefined, streamUrl: url, downloads: data.clip.downloads.map((d: ClipDTO["downloads"][number]) => ({ ...d, url })) };
       }
       setClip(data.clip);
+      setEditable({ engine: isClone ? "clone" : "gtts", until: Date.now() + EDIT_WINDOW_MS });
       setUsage(data.usage);
       setNotices(data.notices ?? []);
       setJustDone(true);
@@ -248,7 +270,40 @@ export function StudioClient({
       clearInterval(timer);
       setBusy(false);
     }
-  }, [busy, voice, chars, text, shownSpeed, style, isClone, audio, router]);
+  }, [busy, voice, chars, text, shownSpeed, style, isClone, audio, router, langPick.language, langPick.tld]);
+
+  // A free, short listen of a standard voice reading the script; nothing is charged or saved.
+  const preview = async () => {
+    if (previewing || !voice || isClone) return;
+    if (words < plan.previewWords) {
+      toast(`Previews need at least ${plan.previewWords} words. Add a little more to your script.`, "info");
+      return;
+    }
+    setError(null);
+    setPreviewing(true);
+    audio.pause();
+    try {
+      const res = await fetch("/api/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice: voice.slug, text, ...langPick }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError({ text: data.error ?? "The preview didn't work. Please try again." });
+        return;
+      }
+      const secs = res.headers.get("x-preview-seconds");
+      const url = URL.createObjectURL(await res.blob());
+      audio.play(`preview:${url}`, url);
+      toast(`Playing a free preview${secs ? ` (first ${secs} seconds)` : ""}. Generate to get the full clip.`, "info");
+      track("preview_played", { voice: voice.slug });
+    } catch {
+      setError({ text: "You seem to be offline. Check your connection and try again." });
+    } finally {
+      setPreviewing(false);
+    }
+  };
 
   // Keyboard: Ctrl/Cmd+Enter generates; Space plays/pauses the result when not typing.
   useEffect(() => {
@@ -347,6 +402,17 @@ export function StudioClient({
                   Clear
                 </button>
               )}
+              {!isClone && plan.previews && (
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={preview}
+                  disabled={previewing || !chars}
+                  title={words < plan.previewWords ? `Free previews need at least ${plan.previewWords} words` : "Hear the first few seconds free"}
+                >
+                  <Icon name="play" size={15} /> {previewing ? "Getting preview…" : "Free preview"}
+                </button>
+              )}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }} className="num">
               <svg className="count-ring" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
@@ -376,7 +442,29 @@ export function StudioClient({
         </div>
 
         <div className="ctl-row">
-          <PillSelect icon="globe" label="Accent" value={lang} options={langOptions} onChange={(v) => applyFilter(v, gender)} />
+          {!isClone && languages.length > 1 && (
+            <PillSelect
+              icon="globe"
+              label="Language"
+              value={language?.code ?? "en"}
+              options={languages.map((l) => ({ value: l.code, label: l.name }))}
+              onChange={(v) => {
+                setLangCode(v);
+                setAccentTld("");
+              }}
+            />
+          )}
+          {foreign && accent ? (
+            <PillSelect
+              icon="people"
+              label="Accent"
+              value={accent.tld}
+              options={language.accents.map((a) => ({ value: a.tld, label: a.name }))}
+              onChange={setAccentTld}
+            />
+          ) : (
+            <PillSelect icon="globe" label="Accent" value={lang} options={langOptions} onChange={(v) => applyFilter(v, gender)} />
+          )}
           <PillSelect
             icon="bolt"
             label="Speed"
@@ -435,6 +523,18 @@ export function StudioClient({
                   </a>
                 ),
               )}
+              {editable && Date.now() < editable.until && (
+                <a
+                  className="btn btn-quiet btn-sm"
+                  href={`/studio/edit?engine=${editable.engine}`}
+                  target="_blank"
+                  rel="noopener"
+                  title="Trim and shape this clip in the audio editor"
+                  onClick={() => track("editor_opened", { engine: editable.engine })}
+                >
+                  <Icon name="wand" size={15} /> Edit
+                </a>
+              )}
             </>
           ) : (
             <>
@@ -484,7 +584,7 @@ export function StudioClient({
       <div className="gen-dock2">
         <button className={`btn btn-primary btn-block gen-btn ${busy ? "is-busy" : ""}`} onClick={generate} disabled={(!busy && !canGenerate) || undefined} aria-busy={busy}>
           {busy && <span className="gen-fill" style={{ transform: `scaleX(${fill})` }} />}
-          <span>{busy ? `Generating… ${elapsed.toFixed(1)}s` : usage.left <= 0 ? `No ${usage.unit ?? "tokens"} left` : tooLong ? `Up to ${maxWords} words at a time` : `Generate with ${voice?.name ?? "voice"}`}</span>
+          <span>{busy ? `Generating… ${elapsed.toFixed(1)}s` : usage.left <= 0 ? `No ${usage.unit ?? "tokens"} left` : tooLong ? `Up to ${maxWords} words at a time` : foreign ? `Generate in ${language.name}` : `Generate with ${voice?.name ?? "voice"}`}</span>
         </button>
       </div>
 

@@ -76,7 +76,7 @@ export const PLANS: Record<PlanId, PlanInfo> = {
 
 export const SALES_EMAIL = "hello@maekandex.com";
 
-/** Delivery styles for the cloned voice (the backend's "expression"). Google voices read naturally. */
+/** Delivery styles for the cloned voice (the backend's "expression"). Standard voices read naturally. */
 export const STYLES = [
   { id: "natural", label: "Natural" },
   { id: "calm", label: "Calm" },

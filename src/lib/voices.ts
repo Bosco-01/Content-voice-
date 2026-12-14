@@ -5,7 +5,7 @@ import { stripPauses } from "./script";
 
 /**
  * Voices come from the ContentVoice backend:
- *  - "gtts": Google TTS in one English accent each (engineVoice = Google's accent domain, e.g. "com.ng").
+ *  - "gtts": a standard voice in one English accent each (engineVoice = the accent code, e.g. "com.ng").
  *  - "clone": the signed-in user's own cloned voice; needs a recording uploaded first.
  */
 export type VoiceKind = "gtts" | "clone";
@@ -31,6 +31,8 @@ export type VoiceDTO = {
   /** The sample's words, for the karaoke highlight. */
   sampleLine: string;
   favourite: boolean;
+  /** Set for a voice bought in the voice shop (its backend id). */
+  shopId?: number;
 };
 
 export type VoiceContext = { cloneReady?: boolean };
@@ -66,4 +68,29 @@ export async function listVoices(userId?: string, ctx: VoiceContext = {}): Promi
   ]);
   const set = new Set(favs.map((f) => f.voiceId));
   return voices.map((v) => toDTO(v, set, ctx));
+}
+
+/** A bought voice-shop voice, shown in the studio next to the catalogue. */
+export function shopVoiceDTO(v: { id: number; name: string; gender: string; style: string }): VoiceDTO {
+  const gender = v.gender ? v.gender[0].toUpperCase() + v.gender.slice(1) : "Any";
+  return {
+    id: `shop-${v.id}`,
+    slug: `shop-${v.id}`,
+    kind: "clone",
+    name: v.name,
+    language: "English",
+    accent: "Voice shop",
+    gender,
+    ageRange: "Adult",
+    description: "Bought in the voice shop",
+    tags: v.style ? [v.style] : [],
+    premium: true,
+    available: true,
+    note: null,
+    demo: false,
+    sampleUrl: "",
+    sampleLine: "",
+    favourite: false,
+    shopId: v.id,
+  };
 }

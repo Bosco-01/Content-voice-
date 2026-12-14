@@ -81,6 +81,8 @@ Dockerfile build. Set the env vars from `.env.example`, mount a volume at `/data
 ## Open items
 
 - Backend: every admin write (user status, tokens, plan change, API-key revoke, new plan) returns 500 as of 2026-12-12, and the audit log is empty; the panel shows the error and is ready once that's fixed.
+- Backend (2026-12-14): creating a voice preset returns 400 "Unable to save the voice preset", so the voice shop stays hidden (it shows only when presets exist). Standard-voice speeds other than Normal/Slow return 503 "requires FFmpeg and an MP3 encoder"; Studio explains this to the user. The shop and voice-recording replies have no schema yet, so `src/lib/catalog.ts` reads them tolerantly. Check them once real data exists.
+- Audio editor: `/studio/edit?engine=gtts|clone` serves the backend's Audio Lab from this site and passes its calls through `/api/editor/*`, so the user's token never reaches the browser. It edits the user's latest clip for 20 minutes after generation.
 - Marketing prices on `/pricing` (`src/lib/plans.ts`) are a guide; the signed-in Plans page shows the backend's real plans.
 - Yorùbá and Igbo once the backend enables them (`GET /api/v1/voices` → `languages`).
 - Legal review of `/licence`, including consent wording for cloned voices.

@@ -10,7 +10,8 @@ export type EventName =
   | "sign_in"
   | "sign_up"
   | "upgrade_click"
-  | "hero_demo_played";
+  | "hero_demo_played"
+  | "editor_opened";
 
 export function track(name: EventName, props?: Record<string, string | number | boolean | null>) {
   try {

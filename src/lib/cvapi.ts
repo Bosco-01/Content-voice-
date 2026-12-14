@@ -40,6 +40,8 @@ export type BackendPlan = {
   gtts_enabled: boolean;
   developer_api_enabled: boolean;
   preview_enabled: boolean;
+  preview_minimum_words?: number;
+  preview_duration_seconds?: number;
   clone_characters_per_unit: number;
   gtts_characters_per_unit: number;
   free_gtts_characters_per_unit: number;
