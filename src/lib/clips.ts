@@ -19,6 +19,11 @@ export type ClipDTO = {
   streamUrl: string;
   /** One entry per stored file. */
   downloads: { format: AudioFormat; url: string }[];
+  /**
+   * Set only when the file couldn't be stored: the audio comes inline (base64) so the
+   * listener can still play and download it. The clip isn't in History then.
+   */
+  inline?: { data: string; type: string };
 };
 
 export const clipFormats = (c: Pick<Clip, "formats">): AudioFormat[] => {

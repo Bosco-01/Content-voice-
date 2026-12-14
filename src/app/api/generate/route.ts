@@ -15,6 +15,9 @@ export const runtime = "nodejs";
 // Cloned voices can take a while. 300 s fits Vercel's Fluid compute limit on every plan.
 export const maxDuration = 300;
 
+// Vercel caps a response at 4.5 MB and base64 adds a third, so inline audio stays under 3 MB.
+const INLINE_MAX = 3_000_000;
+
 const Body = z.object({
   voice: z.string().min(1, "Pick a voice first."),
   text: z.string().trim().min(1, "Type or paste a script first, or tap “Try sample text”.").max(20_000, "That script is too long. Split it into parts."),
@@ -95,15 +98,22 @@ export async function POST(req: Request) {
     },
     include: { voice: true },
   });
+  let dto = clipDTO(clip);
   try {
     await save(clipKey(clip.id, speech.format), speech.audio, AUDIO_TYPES[speech.format]);
   } catch (e) {
-    await prisma.clip.delete({ where: { id: clip.id } });
+    // Storage is down or not set up (on Vercel: no private Blob store connected).
+    // The tokens are already spent, so hand the audio straight back instead of losing it.
     console.error("[generate:save]", e);
-    return fail(500, "Your audio was made but we couldn't save it. Please try again.");
+    await prisma.clip.delete({ where: { id: clip.id } }).catch(() => {});
+    if (speech.audio.byteLength > INLINE_MAX) {
+      return fail(500, "Your audio was made but we couldn't save it, and it's too long to send back directly. Try a shorter script.");
+    }
+    dto = { ...dto, inline: { data: Buffer.from(speech.audio).toString("base64"), type: AUDIO_TYPES[speech.format] } };
+    notices.push("We couldn't save this clip to your History, so download it now if you want to keep it.");
   }
 
   // The balance after this generation, straight from the backend.
   const me = await api<BackendUser>("/api/v1/auth/me", { token: user.token });
-  return ok({ clip: clipDTO(clip), usage: usageFrom(me.ok && me.data ? me.data.quota : user.quota), notices });
+  return ok({ clip: dto, usage: usageFrom(me.ok && me.data ? me.data.quota : user.quota), notices });
 }

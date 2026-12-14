@@ -228,6 +228,12 @@ export function StudioClient({
         track("error_shown", { where: "generate", status: res.status });
         return;
       }
+      if (data.clip.inline) {
+        // Not stored on the server: play and download it from memory instead.
+        const bytes = Uint8Array.from(atob(data.clip.inline.data), (c) => c.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: data.clip.inline.type }));
+        data.clip = { ...data.clip, inline: undefined, streamUrl: url, downloads: data.clip.downloads.map((d: ClipDTO["downloads"][number]) => ({ ...d, url })) };
+      }
       setClip(data.clip);
       setUsage(data.usage);
       setNotices(data.notices ?? []);
@@ -420,11 +426,11 @@ export function StudioClient({
               </span>
               {clip.downloads.map((d, i) =>
                 i === 0 ? (
-                  <a key={d.format} className="icon-btn" href={d.url} title={`Download ${d.format.toUpperCase()}`} aria-label={`Download ${d.format.toUpperCase()}`} onClick={() => track("download_completed", { format: d.format })}>
+                  <a key={d.format} className="icon-btn" href={d.url} download={d.url.startsWith("blob:") ? `contentvoice-${clip.id.slice(0, 8)}.${d.format}` : undefined} title={`Download ${d.format.toUpperCase()}`} aria-label={`Download ${d.format.toUpperCase()}`} onClick={() => track("download_completed", { format: d.format })}>
                     <Icon name="download" size={19} />
                   </a>
                 ) : (
-                  <a key={d.format} className="btn btn-quiet btn-sm" href={d.url} onClick={() => track("download_completed", { format: d.format })}>
+                  <a key={d.format} className="btn btn-quiet btn-sm" href={d.url} download={d.url.startsWith("blob:") ? `contentvoice-${clip.id.slice(0, 8)}.${d.format}` : undefined} onClick={() => track("download_completed", { format: d.format })}>
                     {d.format.toUpperCase()}
                   </a>
                 ),
