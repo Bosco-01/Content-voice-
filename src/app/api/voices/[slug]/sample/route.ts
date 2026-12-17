@@ -1,5 +1,5 @@
+import { findGttsVoice } from "@/lib/catalog";
 import { AUDIO_TYPES } from "@/lib/clips";
-import { prisma } from "@/lib/db";
 import { synthesize } from "@/lib/speech";
 import { read, sampleKey, save, serveAudio } from "@/lib/storage";
 
@@ -10,15 +10,15 @@ export const maxDuration = 60;
 const inflight = new Map<string, Promise<Buffer | null>>();
 
 /**
- * Public, short sample per voice. Made once on the backend with the service API key
- * (CONTENTVOICE_SAMPLE_API_KEY), stored, then served with long caching.
+ * Public, short sample per standard voice returned by the API. Made once on the backend
+ * with the service API key (CONTENTVOICE_SAMPLE_API_KEY), stored, then served with long caching.
  */
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
-  const voice = await prisma.voice.findUnique({ where: { slug } });
-  if (!voice || !voice.active || voice.engine !== "gtts" || !voice.engineVoice) return new Response("Not found", { status: 404 });
+  const voice = await findGttsVoice(slug);
+  if (!voice) return new Response("Not found", { status: 404 });
 
-  const key = sampleKey(`gtts-${voice.engineVoice}`);
+  const key = sampleKey(voice.slug);
   let data = await read(key);
   if (!data) {
     const apiKey = process.env.CONTENTVOICE_SAMPLE_API_KEY;
@@ -26,7 +26,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
     let job = inflight.get(key);
     if (!job) {
       job = (async () => {
-        const r = await synthesize({ engine: "gtts", text: voice.sampleText, language: "en", tld: voice.engineVoice, speed: 1 }, { apiKey });
+        const r = await synthesize({ engine: "gtts", text: voice.sampleText, language: voice.languageCode, tld: voice.tld, speed: 1 }, { apiKey });
         if (!r.ok) {
           console.error("[sample]", slug, r.status, r.error);
           return null;

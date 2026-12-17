@@ -7,7 +7,7 @@ import { VoiceCard } from "@/components/voice";
 import { VoiceFilters, useVoiceFilter } from "@/components/VoiceFilters";
 import type { VoiceDTO } from "@/lib/voices";
 
-export function VoicesClient({ voices: initial, cloneEnabled, myVoice }: { voices: VoiceDTO[]; cloneEnabled: boolean; myVoice: React.ReactNode }) {
+export function VoicesClient({ voices: initial, shop }: { voices: VoiceDTO[]; shop?: React.ReactNode }) {
   const [voices, setVoices] = useState(initial);
   const f = useVoiceFilter(voices);
   const router = useRouter();
@@ -28,9 +28,9 @@ export function VoicesClient({ voices: initial, cloneEnabled, myVoice }: { voice
       <header className="rise" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div className="eyebrow">Voice library</div>
         <h1 className="display h1">Hear before you generate</h1>
-        <p className="muted">Every accent has a short sample. Tap a card to use it in the studio — or set up your own voice.</p>
+        <p className="muted">Every voice comes from the ContentVoice API. Tap a card to use it in the studio.</p>
       </header>
-      {myVoice}
+      {shop}
       <div className="rise" style={{ ["--d" as string]: 1 } as React.CSSProperties}>
         <VoiceFilters f={f} />
       </div>
@@ -42,13 +42,7 @@ export function VoicesClient({ voices: initial, cloneEnabled, myVoice }: { voice
           <div key={v.slug} className="rise" style={{ ["--d" as string]: Math.min(i, 10) } as React.CSSProperties}>
             <VoiceCard
               v={v}
-              locked={v.kind === "clone" && !cloneEnabled}
               onSelect={() => {
-                if (v.kind === "clone" && !v.available) {
-                  document.getElementById("my-voice")?.scrollIntoView({ behavior: "smooth" });
-                  toast(cloneEnabled ? "Record a short sample of your voice first." : "Your own voice isn't in your plan yet.", "info");
-                  return;
-                }
                 localStorage.setItem("cv-voice", v.slug);
                 router.push(`/studio?voice=${v.slug}`);
               }}
@@ -59,10 +53,14 @@ export function VoicesClient({ voices: initial, cloneEnabled, myVoice }: { voice
       </div>
       {f.list.length === 0 && (
         <div className="card empty-out" style={{ padding: 32 }}>
-          <b>No voices match those filters</b>
-          <button className="link" onClick={f.reset}>
-            Clear filters
-          </button>
+          <b>{voices.length ? "No voices match those filters" : "Voices aren't available right now"}</b>
+          {voices.length ? (
+            <button className="link" onClick={f.reset}>
+              Clear filters
+            </button>
+          ) : (
+            <span className="muted">The voice service didn&apos;t return any options. Please check back shortly.</span>
+          )}
         </div>
       )}
     </div>

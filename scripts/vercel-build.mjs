@@ -1,5 +1,5 @@
 /**
- * Vercel build: prisma generate → migrate deploy → seed voices → next build.
+ * Vercel build: prisma generate → migrate deploy → next build.
  * Uses whichever database variable the connected integration provides, and fails with a
  * plain explanation (instead of a Prisma stack trace) when no database is connected.
  */
@@ -29,7 +29,6 @@ console.log(`[build] database: using ${direct.name} for migrations`);
 const env = { ...process.env, DATABASE_URL: direct.url };
 run("npx prisma generate", env);
 run("npx prisma migrate deploy", env);
-run("npx tsx prisma/seed.ts", env);
 if (!process.env.BLOB_READ_WRITE_TOKEN) {
   console.warn("[build] warning: BLOB_READ_WRITE_TOKEN is not set — connect a private Blob store or audio generation will fail.");
 }

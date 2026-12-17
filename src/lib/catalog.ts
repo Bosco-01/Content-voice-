@@ -1,11 +1,15 @@
 import "server-only";
 import { api } from "./cvapi";
+import { sampleTextFor, stripPauses } from "./script";
 
 /**
- * Newer backend catalogues: standard-voice languages and accents, voices sold in the
- * voice shop (admin "presets"), and the user's own recorded voices.
- * The shop and recording replies have no published schema yet, so the readers
- * below accept the field names the backend is likely to use.
+ * The ContentVoice backend is the single source of truth for voices:
+ *  - GET /api/v1/voices       standard voices (languages + accents), voice presets, generation options
+ *  - GET /api/v1/gtts/options standard-voice options, including the API's default language and accent
+ *  - GET /api/v1/user/voices  the signed-in user's bought presets
+ *
+ * Nothing here falls back to a hard-coded local voice catalogue: if the API is unreachable
+ * the app shows no voices rather than inventing options the API does not support.
  */
 
 type Obj = Record<string, unknown>;
@@ -19,39 +23,48 @@ const listOf = (v: unknown, ...keys: string[]): Obj[] => {
   return [];
 };
 
-/* ───────── Standard-voice languages ───────── */
+/* ───────── Standard-voice languages and accents ───────── */
 
 export type GttsAccent = { name: string; tld: string };
 export type GttsLanguage = { code: string; name: string; accents: GttsAccent[] };
+export type GttsOptions = { languages: GttsLanguage[]; defaultLanguage: string; defaultTld: string };
 
-const ENGLISH_ONLY: GttsLanguage[] = [{ code: "en", name: "English", accents: [{ name: "Nigeria", tld: "com.ng" }] }];
-let langCache: { at: number; list: GttsLanguage[] } | null = null;
+const parseLanguages = (v: unknown): GttsLanguage[] =>
+  listOf(v)
+    .map((l) => ({
+      code: str(l.code),
+      name: str(l.name, str(l.code)),
+      accents: listOf(l.accents)
+        .map((a) => ({ name: str(a.name), tld: str(a.tld) }))
+        .filter((a) => a.tld),
+    }))
+    .filter((l) => l.code && l.accents.length);
 
-/** Languages and accents standard voices can read in. Public on the backend; cached for an hour. */
-export async function gttsLanguages(): Promise<GttsLanguage[]> {
-  if (langCache && Date.now() - langCache.at < 60 * 60_000) return langCache.list;
+const EMPTY_OPTIONS: GttsOptions = { languages: [], defaultLanguage: "", defaultTld: "" };
+let optionsCache: { at: number; value: GttsOptions } | null = null;
+
+/** Languages and accents standard voices read in, plus the API's declared default voice. Cached for an hour. */
+export async function gttsOptions(): Promise<GttsOptions> {
+  if (optionsCache && Date.now() - optionsCache.at < 60 * 60_000) return optionsCache.value;
   const r = await api<unknown>("/api/v1/gtts/options", { timeoutMs: 8000 });
-  const list = r.ok
-    ? listOf(r.data, "languages")
-        .map((l) => ({
-          code: str(l.code),
-          name: str(l.name, str(l.code)),
-          accents: listOf(l.accents).map((a) => ({ name: str(a.name), tld: str(a.tld) })).filter((a) => a.tld),
-        }))
-        .filter((l) => l.code && l.accents.length)
-    : [];
-  if (!list.length) return langCache?.list ?? ENGLISH_ONLY;
-  langCache = { at: Date.now(), list };
-  return list;
+  if (!r.ok || !isObj(r.data)) return optionsCache?.value ?? EMPTY_OPTIONS;
+  const d = r.data;
+  const languages = parseLanguages(d.languages);
+  if (!languages.length) return optionsCache?.value ?? EMPTY_OPTIONS;
+  const requestedLanguage = str(d.default_language);
+  const language = languages.find((l) => l.code === requestedLanguage) ?? languages[0];
+  const requestedTld = str(d.default_tld);
+  const defaultTld = language.accents.some((a) => a.tld === requestedTld) ? requestedTld : language.accents[0].tld;
+  const value: GttsOptions = { languages, defaultLanguage: language.code, defaultTld };
+  optionsCache = { at: Date.now(), value };
+  return value;
 }
 
-/** Checks a language/accent pair against the backend's list. */
-export async function validAccent(language: string, tld: string) {
-  const l = (await gttsLanguages()).find((x) => x.code === language);
-  return !!l?.accents.some((a) => a.tld === tld);
+export async function gttsLanguages(): Promise<GttsLanguage[]> {
+  return (await gttsOptions()).languages;
 }
 
-/* ───────── Voice shop ───────── */
+/* ───────── Voice shop presets ───────── */
 
 export type ShopVoice = {
   id: number;
@@ -63,13 +76,15 @@ export type ShopVoice = {
   owned: boolean;
 };
 
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : "");
+
 const toShopVoice = (p: Obj, owned: Set<number>): ShopVoice | null => {
   const id = num(pick(p, "id", "preset_id", "voice_preset_id", "voice_id"), NaN);
   if (!Number.isFinite(id)) return null;
   return {
     id,
     name: str(pick(p, "name", "display_name", "title"), `Voice ${id}`),
-    gender: str(pick(p, "gender")),
+    gender: cap(str(pick(p, "gender"))),
     style: str(pick(p, "style", "expression")),
     priceMinor: num(pick(p, "price_minor", "amount_minor", "price")),
     currency: str(pick(p, "currency"), "NGN"),
@@ -79,49 +94,105 @@ const toShopVoice = (p: Obj, owned: Set<number>): ShopVoice | null => {
 
 const ownedIds = (platform: Obj[]) => new Set(platform.map((x) => num(pick(x, "preset_id", "voice_preset_id", "voice_id", "id"), NaN)).filter(Number.isFinite));
 
-/** The user's voices on the backend: bought shop voices and their own uploads. */
-async function userVoices(token: string): Promise<{ platform: Obj[]; uploaded: Obj[] } | null> {
+/** Presets bought by this user on the backend. Uploaded personal recordings are not part of the app. */
+async function userPresets(token: string): Promise<Obj[] | null> {
   const r = await api<unknown>("/api/v1/user/voices", { token, timeoutMs: 8000 });
   if (!r.ok || !isObj(r.data)) return null;
-  return { platform: listOf(r.data.platform_voices, "voices", "items"), uploaded: listOf(r.data.uploaded_voices, "voices", "items") };
+  return listOf(r.data.platform_voices, "voices", "items");
 }
 
-/** Every voice for sale, marked with whether this user owns it. */
+/* ───────── The API voice catalogue ───────── */
+
+export type GttsVoice = {
+  /** Stable slug derived from the API's language code and accent domain. */
+  slug: string;
+  languageCode: string;
+  language: string;
+  accent: string;
+  tld: string;
+  sampleText: string;
+};
+
+type Catalogue = {
+  gttsEnabled: boolean;
+  languages: GttsLanguage[];
+  presets: ShopVoice[];
+  expressions: string[];
+  speeds: number[];
+};
+
+const EMPTY_CATALOGUE: Catalogue = { gttsEnabled: false, languages: [], presets: [], expressions: [], speeds: [] };
+let catalogueCache: { at: number; value: Catalogue } | null = null;
+
+export const gttsSlug = (languageCode: string, tld: string) =>
+  `gtts-${languageCode.toLowerCase()}-${tld.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+
+function gttsVoiceList(catalogue: Catalogue): GttsVoice[] {
+  if (!catalogue.gttsEnabled) return [];
+  return catalogue.languages.flatMap((language) =>
+    language.accents.map((accent) => ({
+      slug: gttsSlug(language.code, accent.tld),
+      languageCode: language.code,
+      language: language.name,
+      accent: accent.name,
+      tld: accent.tld,
+      sampleText: stripPauses(sampleTextFor(language.code)),
+    })),
+  );
+}
+
+/** Parses GET /api/v1/voices and caches it for five minutes. */
+export async function voiceCatalogue(): Promise<Catalogue> {
+  if (catalogueCache && Date.now() - catalogueCache.at < 5 * 60_000) return catalogueCache.value;
+  const r = await api<unknown>("/api/v1/voices", { timeoutMs: 8000 });
+  if (!r.ok || !isObj(r.data)) return catalogueCache?.value ?? EMPTY_CATALOGUE;
+  const d = r.data;
+  const gtts = isObj(d.gtts) ? d.gtts : {};
+  const languages = parseLanguages(gtts.languages);
+  const presets = listOf(d.voice_presets, "presets", "voices")
+    .map((p) => toShopVoice(p, new Set()))
+    .filter((v): v is ShopVoice => !!v);
+  const gen = isObj(d.generation_options) ? d.generation_options : {};
+  const expressions = Array.isArray(gen.expression) ? gen.expression.map((x) => str(x)).filter(Boolean) : [];
+  const speeds = Array.isArray(gen.speed) ? gen.speed.map((x) => num(x, NaN)).filter((x) => Number.isFinite(x)) : [];
+  const value: Catalogue = { gttsEnabled: gtts.enabled !== false && languages.length > 0, languages, presets, expressions, speeds };
+  if (value.gttsEnabled || presets.length) catalogueCache = { at: Date.now(), value };
+  return value;
+}
+
+/** Every standard voice the API currently offers, in the API's order. */
+export async function gttsVoices(): Promise<GttsVoice[]> {
+  return gttsVoiceList(await voiceCatalogue());
+}
+
+export async function findGttsVoice(slug: string): Promise<GttsVoice | null> {
+  return (await gttsVoices()).find((v) => v.slug === slug) ?? null;
+}
+
+/** The API's default standard voice (GET /api/v1/gtts/options default_language + default_tld). */
+export async function defaultGttsVoice(): Promise<GttsVoice | null> {
+  const [options, voices] = await Promise.all([gttsOptions(), gttsVoices()]);
+  if (!voices.length) return null;
+  const language = options.languages.find((l) => l.code === options.defaultLanguage) ?? options.languages[0];
+  const tld = language?.accents.some((a) => a.tld === options.defaultTld) ? options.defaultTld : language?.accents[0]?.tld;
+  return voices.find((v) => v.languageCode === language?.code && v.tld === tld) ?? voices[0];
+}
+
+/** Every preset for sale, marked with whether this user owns it. */
 export async function shopVoices(token?: string): Promise<ShopVoice[]> {
-  const [cat, mine] = await Promise.all([api<unknown>("/api/v1/voices", { token, timeoutMs: 8000 }), token ? userVoices(token) : Promise.resolve(null)]);
-  const owned = ownedIds(mine?.platform ?? []);
-  const forSale = cat.ok && isObj(cat.data) ? listOf(cat.data.voice_presets, "presets", "voices") : [];
-  const list = forSale.map((p) => toShopVoice(p, owned)).filter((v): v is ShopVoice => !!v);
+  const [catalogue, platform] = await Promise.all([voiceCatalogue(), token ? userPresets(token) : Promise.resolve(null)]);
+  const owned = ownedIds(platform ?? []);
+  const list = catalogue.presets.map((p) => ({ ...p, owned: p.owned || owned.has(p.id) }));
   // Bought voices that are no longer on sale stay usable.
-  for (const p of mine?.platform ?? []) {
-    const v = toShopVoice(isObj(p.preset) ? { ...p.preset, ...p } : p, owned);
+  for (const raw of platform ?? []) {
+    const p = isObj(raw.preset) ? { ...raw.preset, ...raw } : raw;
+    const v = toShopVoice(p, owned);
     if (v && !list.some((x) => x.id === v.id)) list.push({ ...v, owned: true });
   }
   return list;
 }
 
-/** Shop voices this user has bought. */
+/** Presets this user has bought. */
 export async function ownedShopVoices(token: string): Promise<ShopVoice[]> {
   return (await shopVoices(token)).filter((v) => v.owned);
-}
-
-/* ───────── The user's recorded voices ───────── */
-
-export type VoiceRecording = { id: number; name: string; status: string; createdAt: string | null };
-
-/** Recordings the user has uploaded for their own voice (newest first, as the backend sends them). */
-export async function voiceRecordings(token: string): Promise<VoiceRecording[]> {
-  const r = await api<unknown>("/api/v1/user/voice-profile", { token, timeoutMs: 8000 });
-  if (!r.ok || !isObj(r.data)) return [];
-  return listOf(r.data.profiles, "items")
-    .map((p) => {
-      const id = num(pick(p, "id", "profile_id", "voice_profile_id"), NaN);
-      return {
-        id,
-        name: str(pick(p, "name", "label", "filename", "original_filename"), `Recording ${id}`),
-        status: str(pick(p, "status", "state"), "ready"),
-        createdAt: str(pick(p, "created_at", "uploaded_at"), "") || null,
-      };
-    })
-    .filter((p) => Number.isFinite(p.id));
 }

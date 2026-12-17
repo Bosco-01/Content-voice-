@@ -1,32 +1,38 @@
 import "server-only";
 import type { Voice } from "@prisma/client";
+import { defaultGttsVoice, findGttsVoice, gttsVoices, ownedShopVoices, type GttsVoice, type ShopVoice } from "./catalog";
 import { prisma } from "./db";
-import { stripPauses } from "./script";
 
 /**
- * Voices come from the ContentVoice backend:
- *  - "gtts": a standard voice in one English accent each (engineVoice = the accent code, e.g. "com.ng").
- *  - "clone": the signed-in user's own cloned voice; needs a recording uploaded first.
+ * Voice options mirror the ContentVoice backend API only:
+ *  - "gtts": each language + accent pair returned by GET /api/v1/voices (gtts.languages)
+ *  - "preset": a voice preset the signed-in user has bought (GET /api/v1/user/voices)
+ *
+ * There is no locally invented voice catalogue and no personal "My voice" recording.
  */
-export type VoiceKind = "gtts" | "clone";
+export type VoiceKind = "gtts" | "preset";
 
 export type VoiceDTO = {
   id: string;
   slug: string;
   kind: VoiceKind;
+  /** For standard voices, the API's exact accent name (e.g. "Nigeria"); for presets, the preset name. */
   name: string;
+  /** The API's exact language name (e.g. "English"); empty for presets. */
   language: string;
   accent: string;
+  /** Standard voices only: API language code and accent domain, used for generation. */
+  languageCode?: string;
+  tld?: string;
   gender: string;
   ageRange: string;
   description: string;
   tags: string[];
   premium: boolean;
   available: boolean;
-  /** Short reason a voice can't be used yet, shown on its card. */
   note: string | null;
   demo: boolean;
-  /** Empty when the voice has no public sample (the user's own voice). */
+  /** Empty when the voice has no public sample (preset voices). */
   sampleUrl: string;
   /** The sample's words, for the karaoke highlight. */
   sampleLine: string;
@@ -35,62 +41,134 @@ export type VoiceDTO = {
   shopId?: number;
 };
 
-export type VoiceContext = { cloneReady?: boolean };
-
-export function toDTO(v: Voice, favourites: Set<string> = new Set(), ctx: VoiceContext = {}): VoiceDTO {
-  const kind: VoiceKind = v.engine === "clone" ? "clone" : "gtts";
-  const available = kind === "gtts" ? !!v.engineVoice : !!ctx.cloneReady;
+function gttsVoiceDTO(v: GttsVoice, favourites: Set<string>): VoiceDTO {
   return {
-    id: v.id,
+    id: v.slug,
     slug: v.slug,
-    kind,
-    name: v.name,
+    kind: "gtts",
+    name: v.accent,
     language: v.language,
     accent: v.accent,
-    gender: v.gender,
-    ageRange: v.ageRange,
-    description: v.description,
-    tags: v.tags,
-    premium: v.premium,
-    available,
-    note: kind === "clone" && !available ? "Record your voice first" : null,
+    languageCode: v.languageCode,
+    tld: v.tld,
+    gender: "",
+    ageRange: "",
+    description: "",
+    tags: [],
+    premium: false,
+    available: true,
+    note: null,
     demo: false,
-    sampleUrl: kind === "clone" ? "" : `/api/voices/${v.slug}/sample`,
-    sampleLine: stripPauses(v.sampleText),
-    favourite: favourites.has(v.id),
+    sampleUrl: `/api/voices/${v.slug}/sample`,
+    sampleLine: v.sampleText,
+    favourite: favourites.has(v.slug),
   };
 }
 
-export async function listVoices(userId?: string, ctx: VoiceContext = {}): Promise<VoiceDTO[]> {
-  const [voices, favs] = await Promise.all([
-    prisma.voice.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
-    userId ? prisma.favourite.findMany({ where: { userId }, select: { voiceId: true } }) : Promise.resolve([]),
-  ]);
-  const set = new Set(favs.map((f) => f.voiceId));
-  return voices.map((v) => toDTO(v, set, ctx));
-}
-
-/** A bought voice-shop voice, shown in the studio next to the catalogue. */
-export function shopVoiceDTO(v: { id: number; name: string; gender: string; style: string }): VoiceDTO {
-  const gender = v.gender ? v.gender[0].toUpperCase() + v.gender.slice(1) : "Any";
+/** A preset voice, shown in the studio once the API says the user owns it. */
+export function shopVoiceDTO(v: ShopVoice, favourite = false): VoiceDTO {
   return {
     id: `shop-${v.id}`,
     slug: `shop-${v.id}`,
-    kind: "clone",
+    kind: "preset",
     name: v.name,
-    language: "English",
-    accent: "Voice shop",
-    gender,
-    ageRange: "Adult",
-    description: "Bought in the voice shop",
+    language: "",
+    accent: "",
+    gender: v.gender,
+    ageRange: "",
+    description: "",
     tags: v.style ? [v.style] : [],
-    premium: true,
+    premium: false,
     available: true,
     note: null,
     demo: false,
     sampleUrl: "",
     sampleLine: "",
-    favourite: false,
+    favourite,
     shopId: v.id,
   };
+}
+
+export async function favouriteSlugs(userId?: string): Promise<Set<string>> {
+  if (!userId) return new Set();
+  const favs = await prisma.favourite.findMany({ where: { userId }, select: { voice: { select: { slug: true } } } });
+  return new Set(favs.map((f) => f.voice.slug));
+}
+
+export async function listVoices(userId?: string, token?: string): Promise<VoiceDTO[]> {
+  const [voices, favourites, owned] = await Promise.all([
+    gttsVoices(),
+    favouriteSlugs(userId),
+    token ? ownedShopVoices(token) : Promise.resolve([] as ShopVoice[]),
+  ]);
+  return [...voices.map((v) => gttsVoiceDTO(v, favourites)), ...owned.map((v) => shopVoiceDTO(v, favourites.has(`shop-${v.id}`)))];
+}
+
+/** The default standard voice declared by the API, for the login/sign-up preview. */
+export async function promoVoice(): Promise<{ slug: string; label: string } | null> {
+  const v = await defaultGttsVoice();
+  if (!v) return null;
+  return { slug: v.slug, label: v.accent === "Default" ? `${v.language} · ${v.accent}` : `${v.accent} · ${v.language}` };
+}
+
+/* ───────── Local rows for clip history and favourites ───────── */
+
+/** Creates or refreshes the local Voice row used as the foreign key for clips and favourites. */
+export async function ensureGttsVoiceRow(v: GttsVoice): Promise<Voice> {
+  const data = {
+    name: v.accent,
+    language: v.language,
+    accent: v.accent,
+    gender: "",
+    ageRange: "",
+    description: "",
+    tags: [] as string[],
+    premium: false,
+    engine: "gtts",
+    engineVoice: v.tld,
+    sampleText: v.sampleText,
+    active: true,
+  };
+  return prisma.voice.upsert({
+    where: { slug: v.slug },
+    update: data,
+    create: { slug: v.slug, sortOrder: 0, ...data },
+  });
+}
+
+/** Creates or refreshes the hidden local row for a bought preset voice. */
+export async function ensureShopVoiceRow(v: ShopVoice): Promise<Voice> {
+  const slug = `shop-${v.id}`;
+  const data = {
+    name: v.name,
+    language: "",
+    accent: "Voice shop",
+    gender: v.gender,
+    ageRange: "",
+    description: "",
+    tags: v.style ? [v.style] : ([] as string[]),
+    premium: true,
+    engine: "clone",
+    engineVoice: String(v.id),
+    sampleText: "",
+    active: false,
+  };
+  return prisma.voice.upsert({
+    where: { slug },
+    update: data,
+    create: { slug, sortOrder: 0, ...data },
+  });
+}
+
+/** Resolves an API voice slug to a local row, for favourites. Returns null for unknown/unsupported voices. */
+export async function ensureFavouriteVoice(slug: string, token: string): Promise<Voice | null> {
+  const standard = await findGttsVoice(slug);
+  if (standard) return ensureGttsVoiceRow(standard);
+  const m = /^shop-(\d+)$/.exec(slug);
+  if (m) {
+    const id = Number(m[1]);
+    const owned = (await ownedShopVoices(token)).find((v) => v.id === id);
+    if (owned) return ensureShopVoiceRow(owned);
+  }
+  return null;
 }

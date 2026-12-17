@@ -17,8 +17,6 @@ export type PlanInfo = {
   priceKobo: { MONTHLY: number; ANNUAL: number } | null;
   premiumVoices: boolean;
   styles: boolean;
-  pauses: boolean;
-  wav: boolean;
   history: boolean;
   commercial: boolean;
   priority: boolean;
@@ -35,8 +33,6 @@ export const PLANS: Record<PlanId, PlanInfo> = {
     priceKobo: { MONTHLY: 0, ANNUAL: 0 },
     premiumVoices: false,
     styles: false,
-    pauses: false,
-    wav: false,
     history: false,
     commercial: false,
     priority: false,
@@ -50,8 +46,6 @@ export const PLANS: Record<PlanId, PlanInfo> = {
     priceKobo: { MONTHLY: 4_500_00, ANNUAL: 45_000_00 },
     premiumVoices: true,
     styles: true,
-    pauses: true,
-    wav: true,
     history: true,
     commercial: true,
     priority: true,
@@ -65,8 +59,6 @@ export const PLANS: Record<PlanId, PlanInfo> = {
     priceKobo: null,
     premiumVoices: true,
     styles: true,
-    pauses: true,
-    wav: true,
     history: true,
     commercial: true,
     priority: true,
@@ -76,7 +68,7 @@ export const PLANS: Record<PlanId, PlanInfo> = {
 
 export const SALES_EMAIL = "hello@maekandex.com";
 
-/** Delivery styles for the cloned voice (the backend's "expression"). Standard voices read naturally. */
+/** Delivery styles for preset voices (the backend's "expression"). Standard voices read naturally. */
 export const STYLES = [
   { id: "natural", label: "Natural" },
   { id: "calm", label: "Calm" },

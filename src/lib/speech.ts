@@ -10,8 +10,8 @@ export type Expression = (typeof EXPRESSIONS)[number];
 export type SpeechRequest =
   /** speed: 1 = normal pace; 0.75 reads slowly; above 1 reads faster. */
   | { engine: "gtts"; text: string; language: string; tld: string; speed: number }
-  /** voiceId: a voice bought in the voice shop; without it, the user's own recorded voice. */
-  | { engine: "clone"; text: string; speed: number; expression: Expression; voiceId?: number };
+  /** A voice preset bought in the voice shop, addressed by its backend id. */
+  | { engine: "clone"; text: string; speed: number; expression: Expression; voiceId: number };
 
 export type Speech = { audio: Buffer; format: AudioFormat; durationMs: number; peaks: number[]; engine: string; meta: Record<string, unknown> };
 export type SpeechResult = { ok: true; speech: Speech } | { ok: false; status: number; error: string };
@@ -81,7 +81,7 @@ export async function synthesize(req: SpeechRequest, auth: { token?: string; api
   const json =
     req.engine === "gtts"
       ? { text: req.text, language: req.language, tld: req.tld, ...gttsPace(req.speed) }
-      : { text: req.text, language: "en", speed: snapSpeed(req.speed), expression: req.expression, ...(req.voiceId ? { voice_id: req.voiceId } : {}) };
+      : { text: req.text, language: "en", speed: snapSpeed(req.speed), expression: req.expression, voice_id: req.voiceId };
   const r = await api<Record<string, unknown>>(path, { ...auth, json, idempotent: true, timeoutMs: 240_000 });
   if (!r.ok) return r;
 

@@ -19,7 +19,7 @@ a{display:inline-block;background:#d7f264;color:#1a0b2e;font-weight:700;text-dec
 
 /**
  * Opens the backend's Audio Lab on the user's latest clip (?engine=gtts for standard
- * voices, clone for cloned ones). The backend keeps that clip for 20 minutes.
+ * voices, clone for voice presets). The backend keeps that clip for 20 minutes.
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);

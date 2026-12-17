@@ -1,18 +1,15 @@
 import { fail, ok, requireUser } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { ensureFavouriteVoice } from "@/lib/voices";
 
 type Ctx = { params: Promise<{ slug: string }> };
-
-async function voiceFor(ctx: Ctx) {
-  const { slug } = await ctx.params;
-  return prisma.voice.findUnique({ where: { slug } });
-}
 
 export async function POST(_req: Request, ctx: Ctx) {
   const a = await requireUser();
   if ("error" in a) return a.error;
-  const voice = await voiceFor(ctx);
-  if (!voice) return fail(404, "That voice no longer exists.");
+  const { slug } = await ctx.params;
+  const voice = await ensureFavouriteVoice(slug, a.user.token);
+  if (!voice) return fail(404, "That voice isn't available in the API catalogue.");
   await prisma.favourite.upsert({
     where: { userId_voiceId: { userId: a.user.id, voiceId: voice.id } },
     create: { userId: a.user.id, voiceId: voice.id },
@@ -24,8 +21,9 @@ export async function POST(_req: Request, ctx: Ctx) {
 export async function DELETE(_req: Request, ctx: Ctx) {
   const a = await requireUser();
   if ("error" in a) return a.error;
-  const voice = await voiceFor(ctx);
-  if (!voice) return fail(404, "That voice no longer exists.");
+  const { slug } = await ctx.params;
+  const voice = await prisma.voice.findUnique({ where: { slug } });
+  if (!voice) return ok({ favourite: false });
   await prisma.favourite.deleteMany({ where: { userId: a.user.id, voiceId: voice.id } });
   return ok({ favourite: false });
 }

@@ -18,7 +18,7 @@ const price = (v: ShopItem) => {
 };
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 
-/** Ready-made voices the team recorded with the speaker's consent. Bought once, used in the studio like your own voice. */
+/** Preset voices the API returns for sale. Bought once, then usable in the studio. */
 export function VoiceShop({ voices }: { voices: ShopItem[] }) {
   const router = useRouter();
   const toast = useToast();
@@ -56,7 +56,7 @@ export function VoiceShop({ voices }: { voices: ShopItem[] }) {
               <b style={{ flex: 1 }}>{v.name}</b>
               <span className={`badge ${v.owned ? "badge-accent" : ""}`}>{v.owned ? "Yours" : price(v)}</span>
             </div>
-            <span className="dim" style={{ fontSize: 13 }}>{[cap(v.gender), cap(v.style)].filter(Boolean).join(" · ") || "Cloned voice"}</span>
+            <span className="dim" style={{ fontSize: 13 }}>{[cap(v.gender), cap(v.style)].filter(Boolean).join(" · ") || "Preset voice"}</span>
             {v.owned ? (
               <Link className="btn btn-ghost btn-sm" href={`/studio?voice=shop-${v.id}`} onClick={() => localStorage.setItem("cv-voice", `shop-${v.id}`)}>
                 Use in studio

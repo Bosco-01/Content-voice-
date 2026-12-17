@@ -22,30 +22,17 @@ export async function planOf(user: SessionUser): Promise<BackendPlan | null> {
   return plans.find((p) => p.name.toLowerCase() === user.planName.toLowerCase()) ?? (user.quota.is_free_plan ? (plans.find((p) => p.is_free) ?? null) : null);
 }
 
-export type VoiceProfileStatus = "missing" | "processing" | "ready" | "failed" | "unknown";
-
-/** Whether the user's own voice (for cloning) has been recorded and processed. */
-export async function voiceProfile(token: string): Promise<VoiceProfileStatus> {
-  const r = await api<{ voice_profile?: string; status?: string }>("/api/v1/user/voice-profile", { token, timeoutMs: 8000 });
-  if (!r.ok || !r.data) return "unknown";
-  const s = String(r.data.voice_profile ?? r.data.status ?? "").toLowerCase();
-  if (s === "missing" || s === "none" || s === "") return "missing";
-  if (/fail|error|reject/.test(s)) return "failed";
-  if (/process|pending|queued/.test(s)) return "processing";
-  return "ready";
-}
-
 /** What the studio needs to know about the user's plan to show limits and costs. */
 export type PlanLimits = {
   name: string;
   free: boolean;
   maxWords: number;
   gttsWords: number;
+  /** Word limit for preset voices (the backend calls this engine "clone"). */
   cloneWords: number;
   /** Characters one token buys, per engine (free tokens are priced separately on the backend). */
   gttsCharsPerToken: number;
   cloneCharsPerToken: number;
-  cloneEnabled: boolean;
 };
 
 export function limitsFor(user: SessionUser, plan: BackendPlan | null): PlanLimits {
@@ -59,7 +46,6 @@ export function limitsFor(user: SessionUser, plan: BackendPlan | null): PlanLimi
     cloneWords: cap(plan?.max_words_per_request, DEFAULT_LIMITS.cloneWords),
     gttsCharsPerToken: Math.max(1, (free ? plan?.free_gtts_characters_per_unit : plan?.gtts_characters_per_unit) || 10),
     cloneCharsPerToken: Math.max(1, plan?.clone_characters_per_unit || 1),
-    cloneEnabled: plan?.clone_enabled ?? false,
   };
 }
 

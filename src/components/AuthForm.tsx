@@ -17,7 +17,7 @@ function safeNext(n: string | null) {
   return n && n.startsWith("/") && !n.startsWith("//") ? n : "/studio";
 }
 
-export function AuthForm({ mode }: { mode: Mode }) {
+export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; label: string } | null }) {
   const router = useRouter();
   const sp = useSearchParams();
   const next = safeNext(sp.get("next"));
@@ -177,7 +177,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           .
         </p>
       </section>
-      <AuthVisual />
+      <AuthVisual promo={promo} />
     </div>
   );
 }
@@ -206,7 +206,7 @@ function Spinner() {
   );
 }
 
-function AuthVisual() {
+function AuthVisual({ promo }: { promo: { slug: string; label: string } | null }) {
   return (
     <aside className="auth-visual">
       <Ribbons className="auth-ribbons" />
@@ -223,18 +223,19 @@ function AuthVisual() {
           <span className="grad-text">Our technology.</span>
         </h2>
         <p className="muted" style={{ fontSize: 17, maxWidth: 420 }}>
-          Nigerian English, 12 more accents — or your own voice. Every voice deserves to be heard.
+          Natural-sounding speech from the ContentVoice API. Every voice deserves to be heard.
         </p>
       </div>
-      <AuthSample />
+      <AuthSample promo={promo} />
     </aside>
   );
 }
 
-/** Plays the Nigerian (Lagos) voice sample, so people can hear ContentVoice before signing in. */
-function AuthSample() {
+/** Plays the API's default voice sample, so people can hear ContentVoice before signing in. */
+function AuthSample({ promo }: { promo: { slug: string; label: string } | null }) {
   const a = useAudio();
-  const id = "sample:lagos";
+  if (!promo) return null;
+  const id = `sample:${promo.slug}`;
   const mine = a.id === id;
   const playing = mine && a.playing;
   const failed = mine && !!a.error;
@@ -245,11 +246,11 @@ function AuthSample() {
           type="button"
           className={`gen-circle ${playing ? "" : "is-ready"}`}
           style={{ width: 48, height: 48, flexBasis: 48, margin: 0 }}
-          aria-label={playing ? "Pause the Lagos voice sample" : "Play the Lagos voice sample"}
+          aria-label={playing ? `Pause the ${promo.label} voice sample` : `Play the ${promo.label} voice sample`}
           aria-pressed={playing}
           onClick={() => {
-            if (!playing) track("preview_played", { voice: "lagos", from: "auth" });
-            a.toggle(id, "/api/voices/lagos/sample");
+            if (!playing) track("preview_played", { voice: promo.slug, from: "auth" });
+            a.toggle(id, `/api/voices/${promo.slug}/sample`);
           }}
         >
           {mine && a.loading ? (
@@ -267,7 +268,7 @@ function AuthSample() {
         </div>
       </div>
       <span className="muted" style={{ fontSize: 13 }} aria-live="polite">
-        {failed ? "Voice previews aren't switched on yet — sign in to try the studio." : playing ? "Lagos · Nigerian English" : "Hear Lagos, our Nigerian English voice"}
+        {failed ? "Voice previews aren't switched on yet — sign in to try the studio." : playing ? promo.label : `Hear the API default voice: ${promo.label}`}
       </span>
     </div>
   );

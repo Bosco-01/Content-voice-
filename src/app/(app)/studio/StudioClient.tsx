@@ -10,11 +10,11 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/toast";
 import type { UsageView } from "@/components/UsageMeter";
 import { VoiceCard } from "@/components/voice";
-import { groupOf, useVoiceFilter, VoiceFilters } from "@/components/VoiceFilters";
+import { useVoiceFilter, VoiceFilters } from "@/components/VoiceFilters";
 import { Waveform } from "@/components/Waveform";
 import type { ClipDTO } from "@/lib/clips";
 import { estimateSeconds, STYLES, type StyleId } from "@/lib/plans";
-import { SAMPLE_SCRIPTS } from "@/lib/script";
+import { sampleTextFor } from "@/lib/script";
 import { track } from "@/lib/track";
 import type { VoiceDTO } from "@/lib/voices";
 
@@ -25,9 +25,7 @@ type PlanView = {
   cloneWords: number;
   gttsCharsPerToken: number;
   cloneCharsPerToken: number;
-  cloneEnabled: boolean;
   commercial: boolean;
-  voiceProfile: string;
   /** Free previews (standard voices): on or off, and the fewest words they need. */
   previews: boolean;
   previewWords: number;
@@ -40,7 +38,7 @@ const EDIT_WINDOW_MS = 19 * 60_000;
 
 const DRAFT_KEY = "cv-draft";
 const VOICE_KEY = "cv-voice";
-/** Speeds for standard voices and for the cloned voice. */
+/** Speeds for standard voices and for voice presets. */
 const SPEEDS = {
   gtts: [
     { v: 1, label: "Normal" },
@@ -48,14 +46,15 @@ const SPEEDS = {
     { v: 1.25, label: "Fast" },
     { v: 1.5, label: "Faster" },
   ],
-  clone: [
+  preset: [
     { v: 1, label: "Normal" },
     { v: 0.95, label: "Relaxed" },
     { v: 0.75, label: "Slow" },
   ],
 };
 const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
-const langLabel = (g: string, v?: VoiceDTO) => (v?.kind === "clone" ? "Your own voice" : v && v.language === "English" ? `${g} English` : g);
+const voiceLabel = (v?: VoiceDTO) =>
+  !v ? "voice" : v.kind === "preset" ? v.name : v.accent === "Default" ? `${v.language} (${v.accent})` : v.accent;
 
 /** A pill-shaped dropdown backed by a real <select> (keyboard + screen-reader friendly). */
 function PillSelect({
@@ -98,8 +97,12 @@ export function StudioClient({
   initialVoice,
   plan,
   languages,
+  defaultLanguage,
+  defaultTld,
 }: {
   languages: Language[];
+  defaultLanguage: string;
+  defaultTld: string;
   voices: VoiceDTO[];
   initialUsage: UsageView;
   initialClip: ClipDTO | null;
@@ -111,10 +114,14 @@ export function StudioClient({
   const audio = useAudio();
   const [voices, setVoices] = useState(initialVoices);
   const [text, setText] = useState("");
-  const firstVoice = initialVoices.find((v) => v.slug === initialVoice) ?? initialVoices.find((v) => v.available && v.kind === "gtts") ?? initialVoices[0];
+  const firstVoice =
+    initialVoices.find((v) => v.slug === initialVoice) ??
+    initialVoices.find((v) => v.kind === "gtts" && v.languageCode === defaultLanguage && v.tld === defaultTld) ??
+    initialVoices.find((v) => v.available && v.kind === "gtts") ??
+    initialVoices[0];
   const [voiceSlug, setVoiceSlug] = useState<string>(firstVoice?.slug);
-  const [lang, setLang] = useState<string>(initialVoice && firstVoice ? groupOf(firstVoice) : "Any");
-  const [gender, setGender] = useState("Any");
+  const [langCode, setLangCode] = useState<string>(firstVoice?.kind === "gtts" ? firstVoice.languageCode ?? defaultLanguage : defaultLanguage);
+  const [accentTld, setAccentTld] = useState<string>(firstVoice?.kind === "gtts" ? firstVoice.tld ?? defaultTld : defaultTld);
   const [speed, setSpeed] = useState(1);
   const [style, setStyle] = useState<StyleId>("natural");
   const [usage, setUsage] = useState(initialUsage);
@@ -122,11 +129,9 @@ export function StudioClient({
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [notices, setNotices] = useState<string[]>([]);
-  const [error, setError] = useState<{ text: string; upgrade?: boolean; setup?: boolean } | null>(null);
+  const [error, setError] = useState<{ text: string; upgrade?: boolean } | null>(null);
   const [sheet, setSheet] = useState(false);
   const [justDone, setJustDone] = useState(false);
-  const [langCode, setLangCode] = useState("en");
-  const [accentTld, setAccentTld] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [editable, setEditable] = useState<{ engine: "gtts" | "clone"; until: number } | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -145,58 +150,63 @@ export function StudioClient({
   }, [text]);
 
   const voice = voices.find((v) => v.slug === voiceSlug) ?? voices[0];
-  const locked = useCallback((v: VoiceDTO) => v.kind === "clone" && !v.shopId && !plan.cloneEnabled, [plan.cloneEnabled]);
+  const isPreset = voice?.kind === "preset";
+
+  // Keep the language and accent dropdowns in step with the selected standard voice.
+  useEffect(() => {
+    const v = voices.find((x) => x.slug === voiceSlug);
+    if (v?.kind === "gtts") {
+      setLangCode(v.languageCode ?? defaultLanguage);
+      setAccentTld(v.tld ?? defaultTld);
+    }
+  }, [voiceSlug, voices, defaultLanguage, defaultTld]);
+
   const chars = text.trim().length;
   const words = countWords(text);
-  const isClone = voice?.kind === "clone";
-  const maxWords = isClone ? plan.cloneWords : plan.gttsWords;
+  const maxWords = isPreset ? plan.cloneWords : plan.gttsWords;
   // A guide only: the backend decides the exact charge.
-  const cost = chars ? Math.ceil(chars / (isClone ? plan.cloneCharsPerToken : plan.gttsCharsPerToken)) : 0;
+  const cost = chars ? Math.ceil(chars / (isPreset ? plan.cloneCharsPerToken : plan.gttsCharsPerToken)) : 0;
   const over = cost > usage.left;
   const tooLong = words > maxWords;
-  const speeds = SPEEDS[isClone ? "clone" : "gtts"];
-  // Standard voices can read in other languages; the voice card sets the English accent.
-  const language = languages.find((l) => l.code === langCode) ?? languages[0];
-  const foreign = !isClone && !!language && language.code !== "en";
-  const accent = foreign ? (language.accents.find((a) => a.tld === accentTld) ?? language.accents[0]) : null;
-  const langPick = foreign && accent ? { language: language.code, tld: accent.tld } : {};
+  const speeds = SPEEDS[isPreset ? "preset" : "gtts"];
+  const selectedLanguage = languages.find((l) => l.code === langCode) ?? languages[0];
+  const selectedAccent = selectedLanguage?.accents.find((a) => a.tld === accentTld) ?? selectedLanguage?.accents[0];
   const shownSpeed = speeds.some((s) => s.v === speed) ? speed : 1;
 
-  // Accent options come from the catalogue: "Nigerian English", "Ghanaian English", "Your own voice"…
-  const langOptions = useMemo(() => {
-    const seen = new Map<string, string>();
-    voices.forEach((v) => {
-      const g = groupOf(v);
-      if (!seen.has(g)) seen.set(g, langLabel(g, v));
-    });
-    return [{ value: "Any", label: "Any accent" }, ...[...seen].map(([value, label]) => ({ value, label }))];
-  }, [voices]);
+  const matching = useMemo(() => {
+    if (!selectedLanguage) return voices;
+    return voices.filter((v) => v.kind === "gtts" && v.languageCode === selectedLanguage.code);
+  }, [voices, selectedLanguage]);
 
-  const matching = useMemo(
-    () => voices.filter((v) => (lang === "Any" || groupOf(v) === lang) && (gender === "Any" || v.gender === gender)),
-    [voices, lang, gender],
-  );
+  const pickGttsVoice = (code: string, tld: string) => {
+    const target =
+      voices.find((v) => v.kind === "gtts" && v.languageCode === code && v.tld === tld) ??
+      voices.find((v) => v.kind === "gtts" && v.languageCode === code) ??
+      voices.find((v) => v.kind === "gtts");
+    if (!target) return;
+    setVoiceSlug(target.slug);
+    localStorage.setItem(VOICE_KEY, target.slug);
+    track("voice_selected", { voice: target.slug });
+  };
 
-  // Changing language or gender picks the best matching voice automatically.
-  const applyFilter = (nextLang: string, nextGender: string) => {
-    setLang(nextLang);
-    setGender(nextGender);
-    const cand = voices.filter((v) => (nextLang === "Any" || groupOf(v) === nextLang) && (nextGender === "Any" || v.gender === nextGender));
-    if (voice && cand.some((v) => v.slug === voice.slug)) return;
-    const best = cand.find((v) => v.available && !locked(v)) ?? cand[0];
-    if (best) {
-      setVoiceSlug(best.slug);
-      localStorage.setItem(VOICE_KEY, best.slug);
-    }
+  const changeLanguage = (code: string) => {
+    const l = languages.find((x) => x.code === code);
+    if (!l) return;
+    const tld = l.accents.some((a) => a.tld === defaultTld) && l.code === defaultLanguage ? defaultTld : l.accents[0].tld;
+    setLangCode(l.code);
+    setAccentTld(tld);
+    pickGttsVoice(l.code, tld);
+  };
+
+  const changeAccent = (tld: string) => {
+    if (!selectedLanguage) return;
+    setAccentTld(tld);
+    pickGttsVoice(selectedLanguage.code, tld);
   };
 
   const selectVoice = (v: VoiceDTO) => {
-    if (locked(v)) {
-      toast("Your own voice isn't in your plan yet.", "info", { label: "See plans", href: "/plans" });
-      return false;
-    }
-    if (v.kind === "clone" && !v.available) {
-      toast("Record a short sample of your voice first.", "info", { label: "Set up my voice", href: "/voices#my-voice" });
+    if (!v.available) {
+      toast("That voice isn't available right now.", "info");
       return false;
     }
     setVoiceSlug(v.slug);
@@ -216,8 +226,7 @@ export function StudioClient({
   };
 
   const trySample = () => {
-    let s = SAMPLE_SCRIPTS[voice?.language ?? "English"] ?? SAMPLE_SCRIPTS.English;
-    s = s.replace(/\s*\[(long\s+)?pause\]\s*/gi, " ");
+    const s = sampleTextFor(voice?.languageCode ?? defaultLanguage).replace(/\s*\[(long\s+)?pause\]\s*/gi, " ");
     setText(s);
     ta.current?.focus();
   };
@@ -241,11 +250,11 @@ export function StudioClient({
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voice: voice.slug, text, speed: shownSpeed, style: isClone ? style : "natural", ...langPick }),
+        body: JSON.stringify({ voice: voice.slug, text, speed: shownSpeed, style: isPreset ? style : "natural" }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError({ text: data.error ?? "Something went wrong. Please try again.", upgrade: !!data.upgrade, setup: data.action === "voice-profile" });
+        setError({ text: data.error ?? "Something went wrong. Please try again.", upgrade: !!data.upgrade });
         track("error_shown", { where: "generate", status: res.status });
         return;
       }
@@ -256,7 +265,7 @@ export function StudioClient({
         data.clip = { ...data.clip, inline: undefined, streamUrl: url, downloads: data.clip.downloads.map((d: ClipDTO["downloads"][number]) => ({ ...d, url })) };
       }
       setClip(data.clip);
-      setEditable({ engine: isClone ? "clone" : "gtts", until: Date.now() + EDIT_WINDOW_MS });
+      setEditable({ engine: isPreset ? "clone" : "gtts", until: Date.now() + EDIT_WINDOW_MS });
       setUsage(data.usage);
       setNotices(data.notices ?? []);
       setJustDone(true);
@@ -270,11 +279,11 @@ export function StudioClient({
       clearInterval(timer);
       setBusy(false);
     }
-  }, [busy, voice, chars, text, shownSpeed, style, isClone, audio, router, langPick.language, langPick.tld]);
+  }, [busy, voice, chars, text, shownSpeed, style, isPreset, audio, router]);
 
   // A free, short listen of a standard voice reading the script; nothing is charged or saved.
   const preview = async () => {
-    if (previewing || !voice || isClone) return;
+    if (previewing || !voice || isPreset) return;
     if (words < plan.previewWords) {
       toast(`Previews need at least ${plan.previewWords} words. Add a little more to your script.`, "info");
       return;
@@ -286,7 +295,7 @@ export function StudioClient({
       const res = await fetch("/api/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voice: voice.slug, text, ...langPick }),
+        body: JSON.stringify({ voice: voice.slug, text }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -328,7 +337,7 @@ export function StudioClient({
   const expectSecs = 1.2 + chars / 450;
   const fill = busy ? Math.min(0.94, 1 - Math.exp(-elapsed / expectSecs)) : 0;
   const ringPct = Math.min(1, words / Math.max(1, maxWords));
-  const canGenerate = !!voice?.available && !tooLong && !locked(voice) && usage.left > 0;
+  const canGenerate = !!voice?.available && !tooLong && usage.left > 0;
   const genTitle = busy
     ? `Generating… ${elapsed.toFixed(1)}s`
     : usage.left <= 0
@@ -402,7 +411,7 @@ export function StudioClient({
                   Clear
                 </button>
               )}
-              {!isClone && plan.previews && (
+              {!isPreset && plan.previews && (
                 <button
                   type="button"
                   className="btn btn-quiet btn-sm"
@@ -442,28 +451,23 @@ export function StudioClient({
         </div>
 
         <div className="ctl-row">
-          {!isClone && languages.length > 1 && (
-            <PillSelect
-              icon="globe"
-              label="Language"
-              value={language?.code ?? "en"}
-              options={languages.map((l) => ({ value: l.code, label: l.name }))}
-              onChange={(v) => {
-                setLangCode(v);
-                setAccentTld("");
-              }}
-            />
-          )}
-          {foreign && accent ? (
-            <PillSelect
-              icon="people"
-              label="Accent"
-              value={accent.tld}
-              options={language.accents.map((a) => ({ value: a.tld, label: a.name }))}
-              onChange={setAccentTld}
-            />
-          ) : (
-            <PillSelect icon="globe" label="Accent" value={lang} options={langOptions} onChange={(v) => applyFilter(v, gender)} />
+          {!isPreset && selectedLanguage && (
+            <>
+              <PillSelect
+                icon="globe"
+                label="Language"
+                value={selectedLanguage.code}
+                options={languages.map((l) => ({ value: l.code, label: l.name }))}
+                onChange={changeLanguage}
+              />
+              <PillSelect
+                icon="people"
+                label="Accent"
+                value={selectedAccent?.tld ?? ""}
+                options={selectedLanguage.accents.map((a) => ({ value: a.tld, label: a.name }))}
+                onChange={changeAccent}
+              />
+            </>
           )}
           <PillSelect
             icon="bolt"
@@ -472,7 +476,7 @@ export function StudioClient({
             options={speeds.map((s) => ({ value: String(s.v), label: s.v === 1 ? s.label : `${s.label} · ${s.v}×` }))}
             onChange={(v) => setSpeed(Number(v))}
           />
-          {isClone && (
+          {isPreset && (
             <PillSelect
               icon="sparkle"
               label="Style"
@@ -481,11 +485,11 @@ export function StudioClient({
               onChange={(v) => setStyle(v as StyleId)}
             />
           )}
-          <button type="button" className="pill-select" onClick={() => setSheet(true)} aria-label={`Voice: ${voice?.name ?? "none"}. Change voice`}>
+          <button type="button" className="pill-select" onClick={() => setSheet(true)} aria-label={`Voice: ${voiceLabel(voice)}. Change voice`}>
             <span className="pill-ico">
               <Icon name="voices" size={17} />
             </span>
-            {voice?.name ?? "Pick a voice"}
+            {voiceLabel(voice)}
             <Icon name="chevronDown" size={15} className="chev" />
           </button>
           {genButton}
@@ -570,11 +574,6 @@ export function StudioClient({
                   Upgrade
                 </Link>
               )}
-              {error.setup && (
-                <Link href="/voices#my-voice" className="link">
-                  Set up my voice
-                </Link>
-              )}
             </span>
           </div>
         )}
@@ -584,15 +583,15 @@ export function StudioClient({
       <div className="gen-dock2">
         <button className={`btn btn-primary btn-block gen-btn ${busy ? "is-busy" : ""}`} onClick={generate} disabled={(!busy && !canGenerate) || undefined} aria-busy={busy}>
           {busy && <span className="gen-fill" style={{ transform: `scaleX(${fill})` }} />}
-          <span>{busy ? `Generating… ${elapsed.toFixed(1)}s` : usage.left <= 0 ? `No ${usage.unit ?? "tokens"} left` : tooLong ? `Up to ${maxWords} words at a time` : foreign ? `Generate in ${language.name}` : `Generate with ${voice?.name ?? "voice"}`}</span>
+          <span>{busy ? `Generating… ${elapsed.toFixed(1)}s` : usage.left <= 0 ? `No ${usage.unit ?? "tokens"} left` : tooLong ? `Up to ${maxWords} words at a time` : `Generate with ${voiceLabel(voice)}`}</span>
         </button>
       </div>
 
-      {/* ───────── Voices for this language / gender ───────── */}
+      {/* ───────── Voices for this language ───────── */}
       <section className="rise" style={{ ["--d" as string]: 2, display: "flex", flexDirection: "column", gap: 14 } as React.CSSProperties}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>
-            {lang === "Any" ? "Voices for you" : `${langLabel(lang, matching[0])} voices`}
+            {selectedLanguage ? `${selectedLanguage.name} voices` : "Voices"}
             <span className="dim" style={{ fontWeight: 400 }}>
               {" "}
               · {matching.length}
@@ -604,14 +603,12 @@ export function StudioClient({
         </div>
         <div className="voice-grid voice-rail" role="listbox" aria-label="Voices">
           {rail.map((v) => (
-            <VoiceCard key={v.slug} v={v} selected={v.slug === voiceSlug} locked={locked(v)} onSelect={() => selectVoice(v)} onFavourite={() => toggleFav(v)} />
+            <VoiceCard key={v.slug} v={v} selected={v.slug === voiceSlug} onSelect={() => selectVoice(v)} onFavourite={() => toggleFav(v)} />
           ))}
           {rail.length === 0 && (
             <div className="card empty-out" style={{ padding: 24, gridColumn: "1 / -1" }}>
-              <b>No voices for that combination yet</b>
-              <button className="link" onClick={() => applyFilter("Any", "Any")}>
-                Show all voices
-              </button>
+              <b>No voices returned by the API right now</b>
+              <span className="muted">Please check back shortly.</span>
             </div>
           )}
         </div>
@@ -638,13 +635,8 @@ export function StudioClient({
                 key={v.slug}
                 v={v}
                 selected={v.slug === voiceSlug}
-                locked={locked(v)}
                 onSelect={() => {
-                  if (selectVoice(v)) {
-                    setLang(groupOf(v));
-                    setGender("Any");
-                    setSheet(false);
-                  }
+                  if (selectVoice(v)) setSheet(false);
                 }}
                 onFavourite={() => toggleFav(v)}
               />

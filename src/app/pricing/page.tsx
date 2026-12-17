@@ -2,25 +2,13 @@ import type { Metadata } from "next";
 import { Icon } from "@/components/Icon";
 import { Footer, MarketingNav, PricingCards } from "@/components/marketing";
 import { Reveal } from "@/components/motion";
+import { gttsOptions } from "@/lib/catalog";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Pricing" };
 export const dynamic = "force-dynamic";
 
 const yes = <Icon name="check" size={16} style={{ color: "var(--ok)" }} aria-label="Included" />;
-
-const ROWS: [string, React.ReactNode, React.ReactNode, React.ReactNode][] = [
-  ["Tokens", "Free allowance", "Larger allowance", "Custom"],
-  ["Voices", "13 English accents", "13 English accents", "13 English accents"],
-  ["Voice previews", yes, yes, yes],
-  ["Speed control", yes, yes, yes],
-  ["Style presets (your own voice)", yes, yes, yes],
-  ["Your own cloned voice", yes, yes, yes],
-  ["History", "Latest clip, 24 hours", "90 days", "1 year"],
-  ["Commercial licence", "—", yes, yes],
-  ["Developer API key", yes, yes, yes],
-  ["When you run out of tokens", "Paused until they top up", "Paused until they top up", "Agreed with you"],
-];
 
 const FAQ = [
   ["What is a token?", "Tokens pay for speech. Each plan sets how many characters of your script one token reads; the studio shows the estimate before you generate."],
@@ -32,7 +20,21 @@ const FAQ = [
 ];
 
 export default async function PricingPage() {
-  const user = await currentUser();
+  const [user, options] = await Promise.all([currentUser(), gttsOptions()]);
+  const languageCount = options.languages.length;
+  const accentCount = options.languages.reduce((n, l) => n + l.accents.length, 0);
+  const voiceCell = accentCount ? `${accentCount} voices in ${languageCount} languages` : "Voices from the ContentVoice API";
+  const ROWS: [string, React.ReactNode, React.ReactNode, React.ReactNode][] = [
+    ["Tokens", "Free allowance", "Larger allowance", "Custom"],
+    ["Voices", voiceCell, voiceCell, voiceCell],
+    ["Voice previews", yes, yes, yes],
+    ["Speed control", yes, yes, yes],
+    ["Expression styles (preset voices)", yes, yes, yes],
+    ["History", "Latest clip, 24 hours", "90 days", "1 year"],
+    ["Commercial licence", "—", yes, yes],
+    ["Developer API key", yes, yes, yes],
+    ["When you run out of tokens", "Paused until they top up", "Paused until they top up", "Agreed with you"],
+  ];
   return (
     <>
       <MarketingNav signedIn={!!user} />

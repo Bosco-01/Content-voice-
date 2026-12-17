@@ -78,8 +78,7 @@ export function PlansClient({ plans, current }: { plans: BackendPlan[]; current:
             </span>
             <ul className="list">
               <li>{check}Up to {p.max_words_per_request.toLocaleString()} words per generation</li>
-              <li>{p.gtts_enabled ? check : dash}13 English accents</li>
-              <li>{p.clone_enabled ? check : dash}<span className={p.clone_enabled ? undefined : "dim"}>Your own cloned voice</span></li>
+              <li>{p.gtts_enabled ? check : dash}Standard voices from the API catalogue</li>
               <li>{p.developer_api_enabled ? check : dash}<span className={p.developer_api_enabled ? undefined : "dim"}>Developer API key</span></li>
               <li>{p.is_free ? dash : check}<span className={p.is_free ? "dim" : undefined}>Commercial use</span></li>
             </ul>

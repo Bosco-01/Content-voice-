@@ -140,7 +140,7 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
       </div>
       <div className="muted" style={{ fontSize: 13, display: "flex", justifyContent: "space-between" }}>
         <span>
-          {v.name} · {v.language === "English" ? `${v.accent} English` : v.language} · {v.gender}
+          {v.name} · {v.language}
         </span>
         {v.demo && <span className="badge">Demo engine</span>}
       </div>
@@ -160,9 +160,9 @@ function demoPeaks(seed: string) {
 /** Sample cards for the landing page: preview only, no selection. */
 export function VoiceShowcase({ voices }: { voices: VoiceDTO[] }) {
   const a = useAudio();
-  const groups = useMemo(() => ["All", ...Array.from(new Set(voices.map((v) => (v.language === "English" ? v.accent : v.language))))], [voices]);
+  const groups = useMemo(() => ["All", ...Array.from(new Set(voices.map((v) => v.language).filter(Boolean)))], [voices]);
   const [g, setG] = useState("All");
-  const list = voices.filter((v) => g === "All" || (v.language === "English" ? v.accent : v.language) === g).slice(0, 9);
+  const list = voices.filter((v) => g === "All" || v.language === g).slice(0, 9);
   return (
     <>
       <div className="chips chips-scroll" role="group" aria-label="Filter voices" style={{ marginBottom: 18 }}>
@@ -188,9 +188,7 @@ export function VoiceShowcase({ voices }: { voices: VoiceDTO[] }) {
                       </span>
                     )}
                   </div>
-                  <div className="voice-meta">
-                    {v.language === "English" ? `${v.accent} English` : v.language} · {v.gender}
-                  </div>
+                  <div className="voice-meta">{v.language || "Voice preset"}</div>
                 </div>
                 <PlayButton id={`sample:${v.slug}`} src={v.sampleUrl} label={`${v.name} sample`} onPlay={() => track("preview_played", { voice: v.slug, from: "landing" })} />
               </div>
@@ -257,7 +255,6 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
             <li>{check}Standard voices with previews</li>
             <li>{check}MP3 downloads</li>
             <li>{check}Speed control</li>
-            <li>{check}Your own cloned voice</li>
             <li>{dash}<span className="dim">History and commercial use</span></li>
           </ul>
           <Link href={signedIn ? "/studio" : "/signup"} className="btn btn-ghost btn-block" style={{ marginTop: "auto" }}>
@@ -284,7 +281,7 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
           <ul className="list">
             <li>{check}Everything in Free</li>
             <li>{check}Longer scripts per generation</li>
-            <li>{check}Style presets and pause markers</li>
+            <li>{check}Expression styles for preset voices</li>
             <li>{check}Developer API key</li>
             <li>{check}90-day history, priority generation</li>
           </ul>

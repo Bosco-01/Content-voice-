@@ -17,7 +17,7 @@ export default async function PlansPage() {
         <Ribbons />
         <div className="eyebrow">Plans</div>
         <h1 className="display h1" style={{ marginTop: 6 }}>
-          More tokens. More words. <span className="grad-text">Your own voice.</span>
+          More tokens. More words. <span className="grad-text">More voices.</span>
         </h1>
         <p className="muted" style={{ marginTop: 8, maxWidth: 520 }}>
           You&apos;re on <b style={{ color: "var(--text)" }}>{user.planName}</b>. Tokens pay for speech: each plan sets how many characters one token reads.

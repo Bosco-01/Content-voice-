@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "ContentVoice — Every voice deserves to be heard", template: "%s · ContentVoice" },
   description:
-    "Turn text into powerful speech. Nigerian English and 12 more accents, or your own cloned voice — paste a script, preview voices, and download audio in seconds.",
+    "Turn text into powerful speech. Choose from every language and accent the ContentVoice API offers — paste a script, preview voices, and download audio in seconds.",
   openGraph: { title: "ContentVoice", description: "Every voice deserves to be heard.", type: "website" },
 };
 

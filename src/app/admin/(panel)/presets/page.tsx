@@ -13,7 +13,7 @@ export default async function AdminPresets() {
   const presets = r.ok ? rowsOf(r.data?.voices ?? r.data?.voice_presets ?? r.data ?? []) : [];
   return (
     <>
-      <PageHead eyebrow="Admin" title="Voice presets" sub="Cloned voices sold in the voice shop, each made from a consented recording." />
+      <PageHead eyebrow="Admin" title="Voice presets" sub="Voice presets sold in the voice shop, each made from a consented recording." />
       {!r.ok && <LoadError error={r.error} />}
       <Section title="Presets">
         <PresetsAdmin presets={presets} />
