@@ -16,6 +16,9 @@ export async function POST(req: Request) {
     return fail(429, "Too many attempts. Wait 15 minutes, or reset your password.");
   }
   const err = await signIn(email, password);
-  if (err) return fail(err.status, err.error, err.status === 401 ? { field: "password" } : undefined);
+  if (err) {
+    if (err.verifyRequired) return fail(err.status, err.error, { verify_required: true, email });
+    return fail(err.status, err.error, err.status === 401 ? { field: "password" } : undefined);
+  }
   return ok({ ok: true });
 }

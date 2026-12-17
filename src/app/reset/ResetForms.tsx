@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Brand } from "@/components/AppShell";
-import { Icon } from "@/components/Icon";
+import { useToast } from "@/components/toast";
 
 function Frame({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
   return (
@@ -27,19 +27,18 @@ function Frame({ title, sub, children }: { title: string; sub: string; children:
 
 export function RequestReset() {
   const router = useRouter();
+  const toast = useToast();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [pw, setPw] = useState("");
-  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const call = async (method: "POST" | "PUT", body: object) => {
-    setErr("");
     setBusy(true);
     const res = await fetch("/api/auth/reset", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) setErr(data.error ?? "Something went wrong. Try again.");
+    if (!res.ok) toast(data.error ?? "Something went wrong. Try again.", "error");
     return res.ok;
   };
   const requestCode = async (e?: React.FormEvent) => {
@@ -48,17 +47,12 @@ export function RequestReset() {
   };
   const confirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pw.length < 8) return setErr("Use at least 8 characters for your password.");
+    if (pw.length < 8) return toast("Use at least 8 characters for your password.", "error");
     if (await call("PUT", { email, code, password: pw })) {
       router.push("/studio");
       router.refresh();
     }
   };
-  const errBox = err && (
-    <div className="field-err" role="alert">
-      <Icon name="alert" size={16} /> {err}
-    </div>
-  );
   if (sent)
     return (
       <Frame title="Check your email" sub={`If ${email} has an account, we've sent it a reset code. Enter it below with your new password.`}>
@@ -67,7 +61,7 @@ export function RequestReset() {
             <label className="label" htmlFor="code">
               Code from the email
             </label>
-            <input id="code" className="input" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.trim())} placeholder="Paste the code from the email" aria-invalid={err.includes("code")} />
+            <input id="code" className="input" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.trim())} placeholder="Paste the code from the email" />
           </div>
           <div className="field">
             <label className="label" htmlFor="pw">
@@ -75,7 +69,6 @@ export function RequestReset() {
             </label>
             <input id="pw" className="input" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={pw} onChange={(e) => setPw(e.target.value)} />
           </div>
-          {errBox}
           <button className="btn btn-primary btn-lg" disabled={busy || !code || !pw}>
             {busy ? "Saving…" : "Save and sign in"}
           </button>
@@ -96,9 +89,8 @@ export function RequestReset() {
           <label className="label" htmlFor="email">
             Email
           </label>
-          <input id="email" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!err} />
+          <input id="email" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        {errBox}
         <button className="btn btn-primary btn-lg" disabled={busy || !email}>
           {busy ? "Sending…" : "Send reset code"}
         </button>

@@ -26,7 +26,14 @@ export type Quota = {
 };
 export type BackendUser = { id: number; email: string; full_name: string; quota: Quota };
 export type LoginResult = { access_token: string; refresh_token?: string; token_type: string; expires_in: number; user: Omit<BackendUser, "quota">; quota: Quota };
-export type RegisterResult = { message: string; user: Omit<BackendUser, "quota">; quota: Quota; api_key?: string };
+export type RegisterResult = {
+  message?: string;
+  /** The backend emails a 6-digit code and blocks login until /api/v1/auth/email/verify succeeds. */
+  verification_required?: boolean;
+  user?: Omit<BackendUser, "quota">;
+  quota?: Quota;
+  api_key?: string;
+};
 export type BackendPlan = {
   id: number;
   name: string;

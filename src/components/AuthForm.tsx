@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { track } from "@/lib/track";
 import { useAudio } from "./audio";
 import { Brand } from "./AppShell";
@@ -10,6 +10,7 @@ import { gradAt, Ribbons } from "./brand";
 import { Logo } from "./Logo";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./theme";
+import { useToast } from "./toast";
 
 type Mode = "login" | "signup";
 
@@ -21,16 +22,26 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
   const router = useRouter();
   const sp = useSearchParams();
   const next = safeNext(sp.get("next"));
+  const toast = useToast();
+  const [step, setStep] = useState<"credentials" | "verify">("credentials");
   const [email, setEmail] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [name, setName] = useState("");
-  const [err, setErr] = useState<{ text: string; field?: string; action?: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(0);
 
-  const fail = (text: string, field?: string, action?: string) => {
-    setErr({ text, field, action });
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const fail = (text: string, action?: { label: string; href: string }) => {
+    toast(text, "error", action);
     setShake((s) => s + 1);
   };
 
@@ -46,20 +57,65 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
     return { ok: res.ok, data };
   };
 
+  const showVerify = (address: string, message: string) => {
+    setPendingEmail(address);
+    setCode("");
+    setCooldown(0);
+    setStep("verify");
+    toast(message, "info");
+  };
+
   const submitEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr(null);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return fail("Enter an email like name@example.com.", "email");
-    if (mode === "signup" && password.length < 8) return fail("Use at least 8 characters for your password.", "password");
-    if (!password) return fail("Enter your password.", "password");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return fail("Enter an email like name@example.com.");
+    if (mode === "signup" && password.length < 8) return fail("Use at least 8 characters for your password.");
+    if (!password) return fail("Enter your password.");
     setBusy(true);
     const r = await post(mode === "signup" ? "/api/auth/signup" : "/api/auth/login", mode === "signup" ? { email, password, name } : { email, password });
     setBusy(false);
-    if (!r.ok) return fail(r.data.error ?? "Something went wrong. Try again.", r.data.field, r.data.action);
+
+    if (r.data.verification_required || r.data.verify_required) {
+      const address = String(r.data.email ?? email.trim().toLowerCase());
+      return showVerify(address, r.data.message ?? r.data.error ?? `We sent a 6-digit verification code to ${address}.`);
+    }
+    if (!r.ok) {
+      return fail(r.data.error ?? "Something went wrong. Try again.", r.data.action === "login" ? { label: "Log in", href: "/login" } : undefined);
+    }
     done();
   };
 
+  const submitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = code.trim();
+    if (!/^\d{6}$/.test(clean)) return fail("Enter the 6-digit code from the email.");
+    setBusy(true);
+    const v = await post("/api/auth/verify", { email: pendingEmail, code: clean });
+    if (!v.ok) {
+      setBusy(false);
+      return fail(v.data.error ?? "That code didn't work. Check the email or send a new code.");
+    }
+    // Verified — sign in with the password they already entered.
+    const login = await post("/api/auth/login", { email: pendingEmail, password });
+    setBusy(false);
+    if (!login.ok) {
+      toast(login.data.error ?? "Email verified. Please log in.", "error", { label: "Log in", href: "/login" });
+      return;
+    }
+    done();
+  };
+
+  const resend = async () => {
+    if (busy || cooldown > 0) return;
+    setBusy(true);
+    const r = await post("/api/auth/resend", { email: pendingEmail });
+    setBusy(false);
+    if (!r.ok) return toast(r.data.error ?? "We couldn't resend the code. Try again.", "error");
+    setCooldown(30);
+    toast(`A new code is on its way to ${pendingEmail}.`, "ok");
+  };
+
   const strength = password.length === 0 ? 0 : password.length < 8 ? 1 : /[A-Z]/.test(password) && /\d/.test(password) && password.length >= 10 ? 3 : 2;
+  const verifying = step === "verify";
 
   return (
     <div className="auth">
@@ -70,13 +126,66 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
         </div>
         <div className="rise" style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
           <h1 className="display" style={{ fontSize: 34 }}>
-            {mode === "signup" ? "Create your account" : "Welcome back"}
+            {verifying ? "Check your email" : mode === "signup" ? "Create your account" : "Welcome back"}
           </h1>
-          <p className="muted">{mode === "signup" ? "Start free. Anything you typed in the studio is kept." : "Log in to pick up where you left off."}</p>
+          <p className="muted">
+            {verifying ? (
+              <>
+                We sent a 6-digit code to <b style={{ color: "var(--text)" }}>{pendingEmail}</b>. Enter it below to verify your email and sign in.
+              </>
+            ) : mode === "signup" ? (
+              "Start free. Anything you typed in the studio is kept."
+            ) : (
+              "Log in to pick up where you left off."
+            )}
+          </p>
         </div>
 
         <div key={shake} className={shake ? "shake" : undefined}>
-          <form onSubmit={submitEmail} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }} className="rise">
+          {verifying ? (
+            <form onSubmit={submitCode} noValidate className="rise" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div className="field">
+                <label className="label" htmlFor="verification-code">
+                  Verification code
+                </label>
+                <input
+                  id="verification-code"
+                  className="input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  maxLength={6}
+                  placeholder="123456"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  style={{ textAlign: "center", fontSize: 24, letterSpacing: "0.35em", fontWeight: 650, fontVariantNumeric: "tabular-nums" }}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy || code.length !== 6}>
+                {busy ? <Spinner /> : "Verify email"}
+              </button>
+              <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>
+                No code? Check spam, or{" "}
+                <button type="button" className="link" onClick={resend} disabled={busy || cooldown > 0}>
+                  {cooldown > 0 ? `send a new code in ${cooldown}s` : "send a new code"}
+                </button>
+                .
+              </p>
+              <button
+                type="button"
+                className="link"
+                style={{ fontSize: 14, alignSelf: "center" }}
+                onClick={() => {
+                  setStep("credentials");
+                  setCode("");
+                }}
+              >
+                Use a different email
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={submitEmail} noValidate className="rise" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {mode === "signup" && (
                 <div className="field">
                   <label className="label" htmlFor="name">
@@ -98,8 +207,6 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  aria-invalid={err?.field === "email"}
-                  aria-describedby={err?.field === "email" ? "auth-err" : undefined}
                 />
               </div>
               <div className="field">
@@ -123,7 +230,6 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
                     placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    aria-invalid={err?.field === "password"}
                   />
                   <button
                     type="button"
@@ -155,45 +261,33 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
                   </div>
                 )}
               </div>
-              {err && <ErrorLine err={err} mode={mode} />}
               <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy}>
                 {busy ? <Spinner /> : mode === "signup" ? "Create free account" : "Log in"}
               </button>
-          </form>
+            </form>
+          )}
         </div>
 
-        <div className="or">or</div>
-        <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>
-          {mode === "signup" ? "Already have an account? " : "New to ContentVoice? "}
-          <Link className="link" href={`/${mode === "signup" ? "login" : "signup"}${next !== "/studio" ? `?next=${encodeURIComponent(next)}` : ""}`}>
-            {mode === "signup" ? "Log in" : "Create a free account"}
-          </Link>
-        </p>
-        <p className="dim" style={{ textAlign: "center", fontSize: 12 }}>
-          By continuing you agree to the{" "}
-          <Link className="link" href="/licence" style={{ fontSize: 12 }}>
-            licence and terms
-          </Link>
-          .
-        </p>
+        {!verifying && (
+          <>
+            <div className="or">or</div>
+            <p className="muted" style={{ textAlign: "center", fontSize: 14 }}>
+              {mode === "signup" ? "Already have an account? " : "New to ContentVoice? "}
+              <Link className="link" href={`/${mode === "signup" ? "login" : "signup"}${next !== "/studio" ? `?next=${encodeURIComponent(next)}` : ""}`}>
+                {mode === "signup" ? "Log in" : "Create a free account"}
+              </Link>
+            </p>
+            <p className="dim" style={{ textAlign: "center", fontSize: 12 }}>
+              By continuing you agree to the{" "}
+              <Link className="link" href="/licence" style={{ fontSize: 12 }}>
+                licence and terms
+              </Link>
+              .
+            </p>
+          </>
+        )}
       </section>
       <AuthVisual promo={promo} />
-    </div>
-  );
-}
-
-function ErrorLine({ err, mode }: { err: { text: string; action?: string }; mode: Mode }) {
-  return (
-    <div id="auth-err" className="field-err" role="alert">
-      <Icon name="alert" size={16} />
-      <span>
-        {err.text}{" "}
-        {err.action === "login" && mode === "signup" && (
-          <Link href="/login" className="link">
-            Log in
-          </Link>
-        )}
-      </span>
     </div>
   );
 }

@@ -4,24 +4,23 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Brand } from "@/components/AppShell";
-import { Icon } from "@/components/Icon";
+import { useToast } from "@/components/toast";
 
 export function AdminLogin() {
   const router = useRouter();
   const sp = useSearchParams();
+  const toast = useToast();
   const next = sp.get("next")?.startsWith("/admin") ? sp.get("next")! : "/admin";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr("");
     setBusy(true);
     const res = await fetch("/api/admin-auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setErr(data.error ?? "Sign-in failed. Try again.");
+    if (!res.ok) return toast(data.error ?? "Sign-in failed. Try again.", "error");
     router.push(next);
     router.refresh();
   };
@@ -49,11 +48,6 @@ export function AdminLogin() {
             <span className="label">Password</span>
             <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
-          {err && (
-            <div className="field-err" role="alert">
-              <Icon name="alert" size={16} /> {err}
-            </div>
-          )}
           <button className="btn btn-primary btn-lg" disabled={busy || !email || !password}>
             {busy ? "Signing in…" : "Sign in"}
           </button>

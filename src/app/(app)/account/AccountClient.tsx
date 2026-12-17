@@ -36,20 +36,18 @@ export function AccountClient({
   const router = useRouter();
   const toast = useToast();
   const [pw, setPw] = useState({ current: "", next: "" });
-  const [pwErr, setPwErr] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [keyBusy, setKeyBusy] = useState(false);
 
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPwErr("");
-    if (pw.next.length < 8) return setPwErr("Use at least 8 characters for your new password.");
+    if (pw.next.length < 8) return toast("Use at least 8 characters for your new password.", "error");
     setPwBusy(true);
     const res = await fetch("/api/account/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pw) });
     const data = await res.json().catch(() => ({}));
     setPwBusy(false);
-    if (!res.ok) return setPwErr(data.error ?? "Couldn't change your password. Try again.");
+    if (!res.ok) return toast(data.error ?? "Couldn't change your password. Try again.", "error");
     setPw({ current: "", next: "" });
     toast("Password changed.", "ok");
   };
@@ -124,11 +122,6 @@ export function AccountClient({
           <h3 style={{ fontSize: 14, fontWeight: 650 }}>Change password</h3>
           <input className="input" type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
           <input className="input" type="password" autoComplete="new-password" placeholder="New password (8+ characters)" aria-label="New password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-          {pwErr && (
-            <div className="field-err" role="alert">
-              <Icon name="alert" size={16} /> {pwErr}
-            </div>
-          )}
           <button className="btn btn-ghost" style={{ alignSelf: "flex-start" }} disabled={pwBusy || !pw.current || !pw.next}>
             {pwBusy ? "Saving…" : "Change password"}
           </button>

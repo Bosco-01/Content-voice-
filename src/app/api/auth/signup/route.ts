@@ -24,7 +24,17 @@ export async function POST(req: Request) {
     }
     return fail(reg.status === 422 ? 400 : reg.status, reg.error);
   }
+  // Newer backend: the account is created unverified and a 6-digit code is emailed.
+  if (reg.data?.verification_required) {
+    return ok({
+      ok: true,
+      verification_required: true,
+      email,
+      message: reg.data.message ?? "Account created. Check your email for the six-digit verification code.",
+    });
+  }
   const err = await signIn(email, password);
+  if (err?.verifyRequired) return ok({ ok: true, verification_required: true, email });
   if (err) return fail(err.status, `Your account was created, but we couldn't sign you in: ${err.error}`);
   return ok({ ok: true });
 }

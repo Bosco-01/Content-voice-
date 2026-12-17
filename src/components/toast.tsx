@@ -25,7 +25,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="toasts" role="status" aria-live="polite">
         {list.map((t) => (
-          <div key={t.id} className={`toast ${t.out ? "is-out" : ""}`}>
+          <div key={t.id} className={`toast ${t.kind} ${t.out ? "is-out" : ""}`} role={t.kind === "error" ? "alert" : undefined}>
             <Icon name={t.kind === "ok" ? "check" : t.kind === "error" ? "alert" : "info"} size={18} />
             <span style={{ flex: 1 }}>{t.text}</span>
             {t.action && (

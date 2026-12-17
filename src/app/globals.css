@@ -473,14 +473,6 @@ svg {
   border-color: var(--danger);
   box-shadow: 0 0 0 4px var(--danger-soft);
 }
-.field-err {
-  font-size: 13px;
-  color: var(--danger);
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  animation: errIn var(--t) var(--spring) both;
-}
 .field-hint {
   font-size: 12px;
   color: var(--dim);
@@ -1282,6 +1274,10 @@ svg {
   font-size: 14px;
   box-shadow: var(--shadow-2);
   animation: toastIn var(--t-slow) var(--spring) both;
+}
+.toast.error {
+  background: var(--danger);
+  color: var(--bg);
 }
 .toast.is-out {
   animation: toastOut 220ms var(--ease-in-out) forwards;
