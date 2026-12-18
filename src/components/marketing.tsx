@@ -95,11 +95,11 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
   const v = featured[i];
   const a = useAudio();
   if (!v) return null;
-  const id = `sample:${v.slug}`;
+  const id = `demo:${v.slug}`;
   const mine = a.id === id;
   const progress = mine && a.duration ? a.time / a.duration : 0;
   const words = v.sampleLine.split(/\s+/);
-  const now = Math.floor(progress * words.length);
+  const now = Math.min(words.length - 1, Math.floor(progress * words.length));
   const peaks = demoPeaks(v.slug);
 
   return (
@@ -116,7 +116,7 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
               aria-pressed={k === i}
               onClick={() => {
                 setI(k);
-                a.play(`sample:${f.slug}`, f.sampleUrl);
+                a.play(`demo:${f.slug}`, f.sampleUrl);
                 track("hero_demo_played", { voice: f.slug });
               }}
             >

@@ -43,7 +43,7 @@ The ContentVoice backend API is the single source of truth (`src/lib/catalog.ts`
 
 There is no local seeded voice catalogue. Local `Voice` rows are created on demand only as foreign keys for clips and favourites (`src/lib/voices.ts`).
 
-Voice samples are generated once through the backend with a service API key (`CONTENTVOICE_SAMPLE_API_KEY`, a developer key from any backend account with tokens), then stored and served from our storage. Without that key, sample buttons return 404.
+Voice samples are generated once through the backend's free preview endpoint with a service API key (`CONTENTVOICE_SAMPLE_API_KEY`, a developer key from any backend account; previews use no tokens), then stored and served from our storage. Without that key, sample buttons return 404 and show a popup.
 
 Generation stores whatever the backend sends (MP3 from standard voices, WAV from preset voices). The waveform comes from the real audio (WAV samples, or MP3 frame data). Duration comes from the file.
 
