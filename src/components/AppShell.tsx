@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Logo } from "./Logo";
 import { Icon, type IconName } from "./Icon";
 import { ThemeToggle } from "./theme";
 import { UsageMeter, type UsageView } from "./UsageMeter";
+import Image from "next/image";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/studio", label: "Studio", icon: "studio" },
   { href: "/voices", label: "Library", icon: "voices" },
-  { href: "/history", label: "History", icon: "history" },
+  // { href: "/history", label: "History", icon: "history" },
   { href: "/plans", label: "Plans", icon: "card" },
   { href: "/account", label: "Settings", icon: "settings" },
 ];
@@ -18,7 +18,12 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
 export function Brand({ href = "/", size = 24 }: { href?: string; size?: number }) {
   return (
     <Link href={href} className="brand" aria-label="ContentVoice home">
-      <Logo size={size} intro reactive />
+      <Image
+        src="/brand/content-logo.png"
+        width={300}
+        height={100}
+        alt="Content Voice Logo"
+      />
     </Link>
   );
 }
@@ -88,9 +93,9 @@ export function AppShell({
           <div className="show-tablet">
             <Brand href="/studio" size={20} />
           </div>
-          <div className="hide-tablet dim" style={{ fontSize: 13 }}>
+          {/* <div className="hide-tablet dim" style={{ fontSize: 13 }}>
             {current?.label}
-          </div>
+          </div> */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <UsageMeter usage={usage} plan={planName} compact />
             {isAdmin && (

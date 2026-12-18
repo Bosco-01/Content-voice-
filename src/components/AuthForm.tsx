@@ -306,9 +306,7 @@ function AuthVisual({ promo }: { promo: { slug: string; label: string } | null }
       <Ribbons className="auth-ribbons" />
       <div style={{ position: "relative", zIndex: 1 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>
-          <Logo size={40} intro reactive />
-          <span className="tagline-pill">A Maekandex product</span>
-        </div>
+          <Logo size={40} intro reactive />        </div>
       </div>
       <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
         <h2 className="display" style={{ fontSize: "clamp(40px, 4.4vw, 64px)", lineHeight: 1 }}>

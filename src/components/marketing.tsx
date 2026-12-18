@@ -71,7 +71,7 @@ export function Footer() {
   return (
     <footer className="footer">
       <div className="wrap" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-        <span>© {new Date().getFullYear()} ContentVoice · a Maekandex product</span>
+        <span>© {new Date().getFullYear()} ContentVoice</span>
         <span style={{ display: "flex", gap: 18 }}>
           <Link href="/pricing">Pricing</Link>
           <Link href="/licence">Licence & terms</Link>
@@ -103,9 +103,6 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
   return (
     <div className="card demo rise" style={{ ["--d" as string]: 3 } as React.CSSProperties}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <span className="eyebrow" style={{ color: "var(--muted)" }}>
-          Live sample
-        </span>
         <div className="chips" role="group" aria-label="Choose a sample voice">
           {featured.map((f, k) => (
             <button
