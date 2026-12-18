@@ -33,6 +33,8 @@ export type PlanLimits = {
   /** Characters one token buys, per engine (free tokens are priced separately on the backend). */
   gttsCharsPerToken: number;
   cloneCharsPerToken: number;
+  /** Whether the plan allows the user's own recorded voice (the backend still enforces uploads). */
+  cloneEnabled: boolean;
 };
 
 export function limitsFor(user: SessionUser, plan: BackendPlan | null): PlanLimits {
@@ -46,6 +48,7 @@ export function limitsFor(user: SessionUser, plan: BackendPlan | null): PlanLimi
     cloneWords: cap(plan?.max_words_per_request, DEFAULT_LIMITS.cloneWords),
     gttsCharsPerToken: Math.max(1, (free ? plan?.free_gtts_characters_per_unit : plan?.gtts_characters_per_unit) || 10),
     cloneCharsPerToken: Math.max(1, plan?.clone_characters_per_unit || 1),
+    cloneEnabled: plan?.clone_enabled !== false,
   };
 }
 

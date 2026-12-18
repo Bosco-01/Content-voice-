@@ -54,6 +54,9 @@ export function AdminLogin() {
           <Link href="/studio" className="link" style={{ textAlign: "center", fontSize: 14 }}>
             Back to the app
           </Link>
+          <Link href="/admin/setup" className="dim" style={{ textAlign: "center", fontSize: 13 }}>
+            First time setting up? Create the first admin
+          </Link>
         </form>
       </div>
     </main>

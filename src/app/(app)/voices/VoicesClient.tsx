@@ -7,7 +7,7 @@ import { VoiceCard } from "@/components/voice";
 import { VoiceFilters, useVoiceFilter } from "@/components/VoiceFilters";
 import type { VoiceDTO } from "@/lib/voices";
 
-export function VoicesClient({ voices: initial, shop }: { voices: VoiceDTO[]; shop?: React.ReactNode }) {
+export function VoicesClient({ voices: initial, shop, myVoice }: { voices: VoiceDTO[]; shop?: React.ReactNode; myVoice?: React.ReactNode }) {
   const [voices, setVoices] = useState(initial);
   const f = useVoiceFilter(voices);
   const router = useRouter();
@@ -30,6 +30,7 @@ export function VoicesClient({ voices: initial, shop }: { voices: VoiceDTO[]; sh
         <h1 className="display h1">Hear before you generate</h1>
         <p className="muted">Every voice comes from the ContentVoice API. Tap a card to use it in the studio.</p>
       </header>
+      {myVoice}
       {shop}
       <div className="rise" style={{ ["--d" as string]: 1 } as React.CSSProperties}>
         <VoiceFilters f={f} />

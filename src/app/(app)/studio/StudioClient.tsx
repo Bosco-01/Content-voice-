@@ -54,7 +54,7 @@ const SPEEDS = {
 };
 const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 const voiceLabel = (v?: VoiceDTO) =>
-  !v ? "voice" : v.kind === "preset" ? v.name : v.accent === "Default" ? `${v.language} (${v.accent})` : v.accent;
+  !v ? "voice" : v.kind === "gtts" ? (v.accent === "Default" ? `${v.language} (${v.accent})` : v.accent) : v.name;
 
 /** A pill-shaped dropdown backed by a real <select> (keyboard + screen-reader friendly). */
 function PillSelect({
@@ -115,7 +115,7 @@ export function StudioClient({
   const [voices, setVoices] = useState(initialVoices);
   const [text, setText] = useState("");
   const firstVoice =
-    initialVoices.find((v) => v.slug === initialVoice) ??
+    initialVoices.find((v) => v.slug === initialVoice && v.available) ??
     initialVoices.find((v) => v.kind === "gtts" && v.languageCode === defaultLanguage && v.tld === defaultTld) ??
     initialVoices.find((v) => v.available && v.kind === "gtts") ??
     initialVoices[0];
@@ -150,7 +150,7 @@ export function StudioClient({
   }, [text]);
 
   const voice = voices.find((v) => v.slug === voiceSlug) ?? voices[0];
-  const isPreset = voice?.kind === "preset";
+  const isClone = voice?.kind === "preset" || voice?.kind === "profile";
 
   // Keep the language and accent dropdowns in step with the selected standard voice.
   useEffect(() => {
@@ -163,12 +163,12 @@ export function StudioClient({
 
   const chars = text.trim().length;
   const words = countWords(text);
-  const maxWords = isPreset ? plan.cloneWords : plan.gttsWords;
+  const maxWords = isClone ? plan.cloneWords : plan.gttsWords;
   // A guide only: the backend decides the exact charge.
-  const cost = chars ? Math.ceil(chars / (isPreset ? plan.cloneCharsPerToken : plan.gttsCharsPerToken)) : 0;
+  const cost = chars ? Math.ceil(chars / (isClone ? plan.cloneCharsPerToken : plan.gttsCharsPerToken)) : 0;
   const over = cost > usage.left;
   const tooLong = words > maxWords;
-  const speeds = SPEEDS[isPreset ? "preset" : "gtts"];
+  const speeds = SPEEDS[isClone ? "preset" : "gtts"];
   const selectedLanguage = languages.find((l) => l.code === langCode) ?? languages[0];
   const selectedAccent = selectedLanguage?.accents.find((a) => a.tld === accentTld) ?? selectedLanguage?.accents[0];
   const shownSpeed = speeds.some((s) => s.v === speed) ? speed : 1;
@@ -250,7 +250,7 @@ export function StudioClient({
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voice: voice.slug, text, speed: shownSpeed, style: isPreset ? style : "natural" }),
+        body: JSON.stringify({ voice: voice.slug, text, speed: shownSpeed, style: isClone ? style : "natural" }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -265,7 +265,7 @@ export function StudioClient({
         data.clip = { ...data.clip, inline: undefined, streamUrl: url, downloads: data.clip.downloads.map((d: ClipDTO["downloads"][number]) => ({ ...d, url })) };
       }
       setClip(data.clip);
-      setEditable({ engine: isPreset ? "clone" : "gtts", until: Date.now() + EDIT_WINDOW_MS });
+      setEditable({ engine: isClone ? "clone" : "gtts", until: Date.now() + EDIT_WINDOW_MS });
       setUsage(data.usage);
       setNotices(data.notices ?? []);
       setJustDone(true);
@@ -279,11 +279,11 @@ export function StudioClient({
       clearInterval(timer);
       setBusy(false);
     }
-  }, [busy, voice, chars, text, shownSpeed, style, isPreset, audio, router]);
+  }, [busy, voice, chars, text, shownSpeed, style, isClone, audio, router]);
 
   // A free, short listen of a standard voice reading the script; nothing is charged or saved.
   const preview = async () => {
-    if (previewing || !voice || isPreset) return;
+    if (previewing || !voice || isClone) return;
     if (words < plan.previewWords) {
       toast(`Previews need at least ${plan.previewWords} words. Add a little more to your script.`, "info");
       return;
@@ -411,7 +411,7 @@ export function StudioClient({
                   Clear
                 </button>
               )}
-              {!isPreset && plan.previews && (
+              {!isClone && plan.previews && (
                 <button
                   type="button"
                   className="btn btn-quiet btn-sm"
@@ -451,7 +451,7 @@ export function StudioClient({
         </div>
 
         <div className="ctl-row">
-          {!isPreset && selectedLanguage && (
+          {!isClone && selectedLanguage && (
             <>
               <PillSelect
                 icon="globe"
@@ -476,7 +476,7 @@ export function StudioClient({
             options={speeds.map((s) => ({ value: String(s.v), label: s.v === 1 ? s.label : `${s.label} · ${s.v}×` }))}
             onChange={(v) => setSpeed(Number(v))}
           />
-          {isPreset && (
+          {isClone && (
             <PillSelect
               icon="sparkle"
               label="Style"

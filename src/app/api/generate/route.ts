@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { fail, ok, readJson, requireUser } from "@/lib/api";
 import { countWords, limitsFor, planOf } from "@/lib/backend";
-import { findGttsVoice, ownedShopVoices } from "@/lib/catalog";
+import { findGttsVoice, ownedShopVoices, voiceProfileState } from "@/lib/catalog";
 import { AUDIO_TYPES, clipDTO } from "@/lib/clips";
 import { api, type BackendUser } from "@/lib/cvapi";
 import { prisma } from "@/lib/db";
@@ -11,7 +11,7 @@ import { hasPauses, stripPauses } from "@/lib/script";
 import { EXPRESSIONS, synthesize, type Expression } from "@/lib/speech";
 import { clipKey, save } from "@/lib/storage";
 import { usageFrom } from "@/lib/usage";
-import { ensureGttsVoiceRow, ensureShopVoiceRow } from "@/lib/voices";
+import { ensureGttsVoiceRow, ensureProfileVoiceRow, ensureShopVoiceRow } from "@/lib/voices";
 
 export const runtime = "nodejs";
 // Preset voices can take a while. 300 s fits Vercel's Fluid compute limit on every plan.
@@ -29,6 +29,8 @@ const Body = z.object({
 
 /** A voice bought in the voice shop is addressed as "shop-<backend id>". */
 const SHOP = /^shop-(\d+)$/;
+/** An uploaded voice profile is addressed as "profile-<backend id>". */
+const PROFILE = /^profile-(\d+)$/;
 
 export async function POST(req: Request) {
   const a = await requireUser();
@@ -45,18 +47,28 @@ export async function POST(req: Request) {
   const notices: string[] = [];
 
   const shopId = Number(SHOP.exec(r.data.voice)?.[1] ?? NaN);
+  const profileId = Number(PROFILE.exec(r.data.voice)?.[1] ?? NaN);
+  const preset = Number.isFinite(shopId);
+  const isProfile = Number.isFinite(profileId);
   let voice;
   let standard: Awaited<ReturnType<typeof findGttsVoice>> = null;
-  if (Number.isFinite(shopId)) {
+  if (preset) {
     const owned = (await ownedShopVoices(user.token)).find((v) => v.id === shopId);
     if (!owned) return fail(403, "You haven't bought that voice yet. Get it in the voice shop on the Library page.");
     voice = await ensureShopVoiceRow(owned);
+  } else if (isProfile) {
+    const mine = (await voiceProfileState(user.token)).profiles.find((p) => p.id === profileId);
+    if (!mine) return fail(404, "That voice sample isn't in your Library any more. Upload it again and pick it.");
+    if (mine.status === "processing") return fail(409, "Your voice is still being prepared. Try again in a minute.");
+    if (mine.status === "failed") return fail(409, "We couldn't use that voice sample. Upload a new one in the Library and try again.");
+    if (mine.status !== "ready") return fail(409, "Record or upload a short voice sample in the Library first, then pick it here.");
+    voice = await ensureProfileVoiceRow(mine);
   } else {
     standard = await findGttsVoice(r.data.voice);
     if (!standard) return fail(404, "That voice is no longer available. Pick another.");
     voice = await ensureGttsVoiceRow(standard);
   }
-  const preset = Number.isFinite(shopId);
+  const clone = preset || isProfile;
 
   if (hasPauses(text)) {
     text = stripPauses(text);
@@ -64,8 +76,11 @@ export async function POST(req: Request) {
   }
 
   const limits = limitsFor(user, await planOf(user));
+  if (isProfile && !limits.cloneEnabled) {
+    return fail(402, `Using your own voice isn't included in the ${limits.name} plan. Upgrade to use it.`, { upgrade: true });
+  }
   const words = countWords(text);
-  const maxWords = preset ? limits.cloneWords : limits.gttsWords;
+  const maxWords = clone ? limits.cloneWords : limits.gttsWords;
   if (words > maxWords) {
     return fail(400, `Your ${limits.name} plan reads up to ${maxWords.toLocaleString()} words at a time and this script has ${words.toLocaleString()}. Shorten it or split it into parts.`, {
       upgrade: limits.free,
@@ -80,14 +95,20 @@ export async function POST(req: Request) {
   const style = (EXPRESSIONS as readonly string[]).includes(r.data.style) ? (r.data.style as Expression) : "natural";
 
   const result = await synthesize(
-    preset
-      ? { engine: "clone", text, speed, expression: style, voiceId: shopId }
+    clone
+      ? {
+          engine: "clone",
+          text,
+          speed,
+          expression: style,
+          ...(preset ? { voiceId: shopId } : { voiceProfileId: profileId }),
+        }
       : { engine: "gtts", text, language: standard!.languageCode, tld: standard!.tld, speed },
     { token: user.token },
   );
   if (!result.ok) {
     if (result.status === 401) return fail(401, "Your session has ended. Please log in again.");
-    if (!preset && speed > 1.05 && result.status === 503) {
+    if (!clone && speed > 1.05 && result.status === 503) {
       return fail(503, "Faster reading isn't available on the server yet. Choose Normal speed and try again.");
     }
     const quota = result.status === 402 || /token|quota|insufficient|balance|units/i.test(result.error);
@@ -101,8 +122,8 @@ export async function POST(req: Request) {
       voiceId: voice.id,
       text,
       chars: text.length,
-      speed: preset ? speed : speed < 0.9 ? 0.75 : speed > 1.05 ? Math.min(2, speed) : 1,
-      style: preset ? style : "natural",
+      speed: clone ? speed : speed < 0.9 ? 0.75 : speed > 1.05 ? Math.min(2, speed) : 1,
+      style: clone ? style : "natural",
       durationMs: speech.durationMs,
       peaks: speech.peaks,
       engine: speech.engine,

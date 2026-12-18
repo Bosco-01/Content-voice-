@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import type { VoiceDTO } from "@/lib/voices";
 import { Icon } from "./Icon";
 
-/** Groups voices by the API's language name (or "Voice shop" for presets). */
-export const groupOf = (v: VoiceDTO) => (v.kind === "preset" ? "Voice shop" : v.language || "Other");
+/** Groups voices by the API's language name, the voice shop, or the user's own uploads. */
+export const groupOf = (v: VoiceDTO) => (v.kind === "preset" ? "Voice shop" : v.kind === "profile" ? "My voice" : v.language || "Other");
 
 export function useVoiceFilter(voices: VoiceDTO[]) {
   const [group, setGroup] = useState("All");

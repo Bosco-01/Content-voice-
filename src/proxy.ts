@@ -41,12 +41,12 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin-api")) {
     const o = await check(request, "admin", ADMIN_COOKIE);
     if (pathname.startsWith("/api/")) return finish(next(request), o);
-    if (!o.signedIn && pathname !== "/admin/login") {
+    if (!o.signedIn && pathname !== "/admin/login" && pathname !== "/admin/setup") {
       const url = new URL("/admin/login", request.url);
       url.searchParams.set("next", pathname + search);
       return finish(NextResponse.redirect(url), o);
     }
-    if (o.signedIn && pathname === "/admin/login") return finish(NextResponse.redirect(new URL("/admin", request.url)), o);
+    if (o.signedIn && (pathname === "/admin/login" || pathname === "/admin/setup")) return finish(NextResponse.redirect(new URL("/admin", request.url)), o);
     return finish(next(request), o);
   }
 

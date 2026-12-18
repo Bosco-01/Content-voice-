@@ -139,7 +139,7 @@ export function VoiceCard({
             )}
           </div>
           <div className="voice-meta">
-            {v.shopId ? `Voice shop${v.gender ? ` · ${v.gender}` : ""}` : v.language || "Voice preset"}
+            {v.shopId ? `Voice shop${v.gender ? ` · ${v.gender}` : ""}` : v.kind === "profile" ? "My voice" : v.language || "Voice preset"}
           </div>
         </div>
         <div className="voice-actions">

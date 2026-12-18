@@ -1,16 +1,17 @@
 import "server-only";
 import type { Voice } from "@prisma/client";
-import { defaultGttsVoice, findGttsVoice, gttsVoices, ownedShopVoices, type GttsVoice, type ShopVoice } from "./catalog";
+import { defaultGttsVoice, findGttsVoice, gttsVoices, ownedShopVoices, voiceProfileState, type GttsVoice, type ShopVoice, type VoiceProfile } from "./catalog";
 import { prisma } from "./db";
 
 /**
  * Voice options mirror the ContentVoice backend API only:
  *  - "gtts": each language + accent pair returned by GET /api/v1/voices (gtts.languages)
  *  - "preset": a voice preset the signed-in user has bought (GET /api/v1/user/voices)
+ *  - "profile": a voice sample the signed-in user uploaded (GET /api/v1/user/voice-profile)
  *
- * There is no locally invented voice catalogue and no personal "My voice" recording.
+ * There is no locally invented voice catalogue.
  */
-export type VoiceKind = "gtts" | "preset";
+export type VoiceKind = "gtts" | "preset" | "profile";
 
 export type VoiceDTO = {
   id: string;
@@ -89,19 +90,57 @@ export function shopVoiceDTO(v: ShopVoice, favourite = false): VoiceDTO {
   };
 }
 
+/** An uploaded personal voice profile, usable once the backend says it's ready. */
+export function profileVoiceDTO(p: VoiceProfile, favourite = false): VoiceDTO {
+  const note =
+    p.status === "processing"
+      ? "Preparing"
+      : p.status === "failed"
+        ? "Try uploading again"
+        : p.status === "missing"
+          ? "Upload a sample first"
+          : p.status === "unknown"
+            ? "Status unavailable"
+            : null;
+  return {
+    id: `profile-${p.id}`,
+    slug: `profile-${p.id}`,
+    kind: "profile",
+    name: p.name,
+    language: "",
+    accent: "",
+    gender: "",
+    ageRange: "",
+    description: "Your uploaded voice",
+    tags: [],
+    premium: false,
+    available: p.status === "ready",
+    note,
+    demo: false,
+    sampleUrl: "",
+    sampleLine: "",
+    favourite,
+  };
+}
+
 export async function favouriteSlugs(userId?: string): Promise<Set<string>> {
   if (!userId) return new Set();
   const favs = await prisma.favourite.findMany({ where: { userId }, select: { voice: { select: { slug: true } } } });
   return new Set(favs.map((f) => f.voice.slug));
 }
 
-export async function listVoices(userId?: string, token?: string): Promise<VoiceDTO[]> {
-  const [voices, favourites, owned] = await Promise.all([
+export async function listVoices(userId?: string, token?: string, profiles?: VoiceProfile[]): Promise<VoiceDTO[]> {
+  const [voices, favourites, owned, mine] = await Promise.all([
     gttsVoices(),
     favouriteSlugs(userId),
     token ? ownedShopVoices(token) : Promise.resolve([] as ShopVoice[]),
+    profiles ? Promise.resolve(profiles) : token ? voiceProfileState(token).then((s) => s.profiles) : Promise.resolve([] as VoiceProfile[]),
   ]);
-  return [...voices.map((v) => gttsVoiceDTO(v, favourites)), ...owned.map((v) => shopVoiceDTO(v, favourites.has(`shop-${v.id}`)))];
+  return [
+    ...voices.map((v) => gttsVoiceDTO(v, favourites)),
+    ...owned.map((v) => shopVoiceDTO(v, favourites.has(`shop-${v.id}`))),
+    ...mine.map((p) => profileVoiceDTO(p, favourites.has(`profile-${p.id}`))),
+  ];
 }
 
 /** The default standard voice declared by the API, for the login/sign-up preview. */
@@ -160,15 +199,45 @@ export async function ensureShopVoiceRow(v: ShopVoice): Promise<Voice> {
   });
 }
 
+/** Creates or refreshes the hidden local row for a user's uploaded voice profile. */
+export async function ensureProfileVoiceRow(v: VoiceProfile): Promise<Voice> {
+  const slug = `profile-${v.id}`;
+  const data = {
+    name: v.name,
+    language: "",
+    accent: "My voice",
+    gender: "",
+    ageRange: "",
+    description: "Your uploaded voice",
+    tags: [] as string[],
+    premium: false,
+    engine: "clone",
+    engineVoice: `profile:${v.id}`,
+    sampleText: "",
+    active: false,
+  };
+  return prisma.voice.upsert({
+    where: { slug },
+    update: data,
+    create: { slug, sortOrder: 0, ...data },
+  });
+}
+
 /** Resolves an API voice slug to a local row, for favourites. Returns null for unknown/unsupported voices. */
 export async function ensureFavouriteVoice(slug: string, token: string): Promise<Voice | null> {
   const standard = await findGttsVoice(slug);
   if (standard) return ensureGttsVoiceRow(standard);
-  const m = /^shop-(\d+)$/.exec(slug);
-  if (m) {
-    const id = Number(m[1]);
+  const shop = /^shop-(\d+)$/.exec(slug);
+  if (shop) {
+    const id = Number(shop[1]);
     const owned = (await ownedShopVoices(token)).find((v) => v.id === id);
     if (owned) return ensureShopVoiceRow(owned);
+  }
+  const profile = /^profile-(\d+)$/.exec(slug);
+  if (profile) {
+    const id = Number(profile[1]);
+    const found = (await voiceProfileState(token)).profiles.find((p) => p.id === id);
+    if (found) return ensureProfileVoiceRow(found);
   }
   return null;
 }
