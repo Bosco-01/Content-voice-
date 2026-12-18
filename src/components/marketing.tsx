@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { naira, PLANS, type Period } from "@/lib/plans";
+import { naira, PLANS, startCheckout, type CheckoutPlan, type Period } from "@/lib/plans";
 import { track } from "@/lib/track";
 import type { VoiceDTO } from "@/lib/voices";
 import { Brand } from "./AppShell";
 import { useAudio } from "./audio";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./theme";
+import { useToast } from "./toast";
 import { Eq, PlayButton } from "./voice";
 import { Waveform } from "./Waveform";
 
@@ -71,7 +73,7 @@ export function Footer() {
   return (
     <footer className="footer">
       <div className="wrap" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-        <span>© {new Date().getFullYear()} ContentVoice · a Maekandex product</span>
+        <span>© {new Date().getFullYear()} ContentVoice</span>
         <span style={{ display: "flex", gap: 18 }}>
           <Link href="/pricing">Pricing</Link>
           <Link href="/licence">Licence & terms</Link>
@@ -160,23 +162,15 @@ function demoPeaks(seed: string) {
 /** Sample cards for the landing page: preview only, no selection. */
 export function VoiceShowcase({ voices }: { voices: VoiceDTO[] }) {
   const a = useAudio();
-  const groups = useMemo(() => ["All", ...Array.from(new Set(voices.map((v) => v.language).filter(Boolean)))], [voices]);
-  const [g, setG] = useState("All");
-  const list = voices.filter((v) => g === "All" || v.language === g).slice(0, 9);
+  const [expanded, setExpanded] = useState(false);
+  const list = expanded ? voices : voices.slice(0, 4);
   return (
     <>
-      <div className="chips chips-scroll" role="group" aria-label="Filter voices" style={{ marginBottom: 18 }}>
-        {groups.map((x) => (
-          <button key={x} className={`chip ${g === x ? "is-on" : ""}`} aria-pressed={g === x} onClick={() => setG(x)}>
-            {x}
-          </button>
-        ))}
-      </div>
       <div className="grid-3">
         {list.map((v, k) => {
           const live = a.id === `sample:${v.slug}` && a.playing;
           return (
-            <div key={v.slug} className="voice rise" style={{ ["--d" as string]: k, cursor: "default" } as React.CSSProperties}>
+            <div key={v.slug} className="voice rise" style={{ ["--d" as string]: Math.min(k, 8), cursor: "default" } as React.CSSProperties}>
               <div className="voice-head">
                 <div>
                   <div className="voice-name">
@@ -204,6 +198,13 @@ export function VoiceShowcase({ voices }: { voices: VoiceDTO[] }) {
           );
         })}
       </div>
+      {voices.length > 4 && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 22 }}>
+          <button type="button" className="btn btn-ghost" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+            {expanded ? "Show fewer voices" : `View all voices (${voices.length})`}
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -212,15 +213,44 @@ const check = <Icon name="check" size={16} style={{ color: "var(--ok)" }} />;
 const dash = <span className="dim" style={{ width: 16, textAlign: "center" }}>—</span>;
 
 /** Plan cards with a monthly/annual switch. Signed-in users go straight to checkout. */
-export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; currentPlan?: string }) {
+export function PricingCards({ signedIn, currentPlan, plans }: { signedIn: boolean; currentPlan?: string; plans?: CheckoutPlan[] }) {
   const [period, setPeriod] = useState<Period>("MONTHLY");
+  const [busy, setBusy] = useState(false);
   const creator = PLANS.CREATOR;
   const price = creator.priceKobo![period];
   const saving = Math.round((1 - creator.priceKobo!.ANNUAL / (creator.priceKobo!.MONTHLY * 12)) * 100);
+  const router = useRouter();
+  const toast = useToast();
 
-  const buy = () => {
+  const buy = async () => {
     track("upgrade_click", { from: "pricing", period });
-    window.location.href = signedIn ? "/plans" : `/signup?next=${encodeURIComponent("/plans")}`;
+    if (!signedIn) {
+      window.location.href = `/signup?next=${encodeURIComponent("/plans")}`;
+      return;
+    }
+    // On the signed-in plans page, use the real backend plan when it exists.
+    if (plans) {
+      const match = plans.find((p) => p.name.toLowerCase() === creator.name.toLowerCase());
+      if (!match) {
+        toast(`The ${creator.name} plan isn't available on your account yet. Email hello@maekandex.com to upgrade.`, "info");
+        return;
+      }
+      setBusy(true);
+      const res = await startCheckout(match);
+      if (!res.ok) {
+        setBusy(false);
+        return toast(res.error, "error");
+      }
+      if (res.url) {
+        window.location.href = res.url;
+        return;
+      }
+      toast(`You're on ${match.name}.`, "ok");
+      router.push("/account");
+      router.refresh();
+      return;
+    }
+    window.location.href = "/plans";
   };
 
   // Coming back from sign-up with ?buy=… continues straight to checkout.
@@ -255,7 +285,7 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
             <li>{check}Standard voices with previews</li>
             <li>{check}MP3 downloads</li>
             <li>{check}Speed control</li>
-            <li>{dash}<span className="dim">History and commercial use</span></li>
+            <li>{dash}<span className="dim">Commercial use</span></li>
           </ul>
           <Link href={signedIn ? "/studio" : "/signup"} className="btn btn-ghost btn-block" style={{ marginTop: "auto" }}>
             {currentPlan === "FREE" ? "Your plan" : signedIn ? "Open studio" : "Start free"}
@@ -283,10 +313,10 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
             <li>{check}Longer scripts per generation</li>
             <li>{check}Expression styles for preset voices</li>
             <li>{check}Developer API key</li>
-            <li>{check}90-day history, priority generation</li>
+            <li>{check}Priority generation</li>
           </ul>
-          <button className="btn btn-primary btn-block" style={{ marginTop: "auto" }} onClick={buy}>
-            {currentPlan === "CREATOR" ? "Change plan" : "Upgrade to Creator"}
+          <button className="btn btn-primary btn-block" style={{ marginTop: "auto" }} onClick={buy} disabled={busy}>
+            {busy ? "Opening checkout…" : currentPlan === "CREATOR" ? "Change plan" : "Upgrade to Creator"}
           </button>
         </div>
         <div className="card plan">
@@ -307,7 +337,9 @@ export function PricingCards({ signedIn, currentPlan }: { signedIn: boolean; cur
         </div>
       </div>
       <p className="dim" style={{ fontSize: 13, textAlign: "center" }}>
-        Prices shown are a guide; the plans page in your account has the current prices and allowances.
+        {plans
+          ? "Prices shown are a guide. Available plans and allowances come from your account."
+          : "Prices shown are a guide; the plans page in your account has the current prices and allowances."}
       </p>
     </div>
   );

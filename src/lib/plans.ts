@@ -17,7 +17,6 @@ export type PlanInfo = {
   priceKobo: { MONTHLY: number; ANNUAL: number } | null;
   premiumVoices: boolean;
   styles: boolean;
-  history: boolean;
   commercial: boolean;
   priority: boolean;
   /** How long generated audio is kept. */
@@ -33,7 +32,6 @@ export const PLANS: Record<PlanId, PlanInfo> = {
     priceKobo: { MONTHLY: 0, ANNUAL: 0 },
     premiumVoices: false,
     styles: false,
-    history: false,
     commercial: false,
     priority: false,
     keepDays: 1,
@@ -46,7 +44,6 @@ export const PLANS: Record<PlanId, PlanInfo> = {
     priceKobo: { MONTHLY: 4_500_00, ANNUAL: 45_000_00 },
     premiumVoices: true,
     styles: true,
-    history: true,
     commercial: true,
     priority: true,
     keepDays: 90,
@@ -59,7 +56,6 @@ export const PLANS: Record<PlanId, PlanInfo> = {
     priceKobo: null,
     premiumVoices: true,
     styles: true,
-    history: true,
     commercial: true,
     priority: true,
     keepDays: 365,
@@ -83,4 +79,22 @@ export function naira(kobo: number) {
 /** Rough speaking time for a script, at ~15 characters per second. */
 export function estimateSeconds(chars: number, speed = 1) {
   return Math.max(1, Math.round(chars / 15 / speed));
+}
+
+export type CheckoutPlan = { id: number; name: string };
+
+/** Starts a backend checkout for a plan. Returns the payment URL when one is needed. */
+export async function startCheckout(plan: CheckoutPlan): Promise<{ ok: true; url?: string } | { ok: false; error: string }> {
+  try {
+    const res = await fetch("/api/plans/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planId: plan.id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: data.error ?? "Couldn't start checkout. Try again." };
+    return { ok: true, url: typeof data.url === "string" ? data.url : undefined };
+  } catch {
+    return { ok: false, error: "You seem to be offline. Check your connection and try again." };
+  }
 }

@@ -10,7 +10,7 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/toast";
 import type { UsageView } from "@/components/UsageMeter";
 import { VoiceCard } from "@/components/voice";
-import { useVoiceFilter, VoiceFilters } from "@/components/VoiceFilters";
+import { ViewAllVoices, useVoiceFilter, VoiceFilters } from "@/components/VoiceFilters";
 import { Waveform } from "@/components/Waveform";
 import type { ClipDTO } from "@/lib/clips";
 import { estimateSeconds, STYLES, type StyleId } from "@/lib/plans";
@@ -345,7 +345,7 @@ export function StudioClient({
       : tooLong
         ? `Up to ${maxWords} words at a time`
         : "Generate audio (Ctrl + Enter)";
-  const rail = matching.slice(0, 8);
+  const rail = matching.slice(0, 4);
 
   const genButton = (
     <button
@@ -612,6 +612,13 @@ export function StudioClient({
             </div>
           )}
         </div>
+        {matching.length > rail.length && (
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <button type="button" className="btn btn-ghost" onClick={() => setSheet(true)}>
+              View all voices ({matching.length})
+            </button>
+          </div>
+        )}
       </section>
 
       <p className="dim" style={{ fontSize: 12, lineHeight: 1.6 }}>
@@ -630,7 +637,7 @@ export function StudioClient({
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <VoiceFilters f={filter} />
           <div className="voice-grid">
-            {filter.list.map((v) => (
+            {filter.visible.map((v) => (
               <VoiceCard
                 key={v.slug}
                 v={v}
@@ -643,13 +650,14 @@ export function StudioClient({
             ))}
             {filter.list.length === 0 && (
               <div className="card empty-out" style={{ padding: 24, gridColumn: "1 / -1" }}>
-                <b>No voices match those filters</b>
+                <b>No voices match your search</b>
                 <button className="link" onClick={filter.reset}>
-                  Clear filters
+                  Clear search and favourites
                 </button>
               </div>
             )}
           </div>
+          <ViewAllVoices f={filter} />
         </div>
       </Sheet>
     </div>

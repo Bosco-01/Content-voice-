@@ -5,6 +5,12 @@ import type { SessionUser } from "./session";
 /** Limits the backend publishes on GET /api/v1/voices (usage_quota). Used when that call fails. */
 export const DEFAULT_LIMITS = { gttsWords: 1000, cloneWords: 500, previewChars: 100 };
 
+/**
+ * The studio allows at least 500 words per script. The backend plan's
+ * max_words_per_request can raise this further; the backend still enforces its own cap.
+ */
+export const MIN_WORDS_PER_SCRIPT = 500;
+
 let plansCache: { at: number; plans: BackendPlan[] } | null = null;
 
 /** The backend's plan list. It needs a signed-in token; cached for five minutes. */
@@ -40,12 +46,13 @@ export type PlanLimits = {
 export function limitsFor(user: SessionUser, plan: BackendPlan | null): PlanLimits {
   const free = user.quota.is_free_plan ?? plan?.is_free ?? true;
   const cap = (n: number | undefined, fallback: number) => (n && n > 0 ? Math.min(n, fallback) : fallback);
+  const floor = (n: number) => Math.max(n, MIN_WORDS_PER_SCRIPT);
   return {
     name: user.planName,
     free,
-    maxWords: plan?.max_words_per_request || DEFAULT_LIMITS.gttsWords,
-    gttsWords: cap(plan?.max_words_per_request, DEFAULT_LIMITS.gttsWords),
-    cloneWords: cap(plan?.max_words_per_request, DEFAULT_LIMITS.cloneWords),
+    maxWords: floor(plan?.max_words_per_request || DEFAULT_LIMITS.gttsWords),
+    gttsWords: floor(cap(plan?.max_words_per_request, DEFAULT_LIMITS.gttsWords)),
+    cloneWords: floor(cap(plan?.max_words_per_request, DEFAULT_LIMITS.cloneWords)),
     gttsCharsPerToken: Math.max(1, (free ? plan?.free_gtts_characters_per_unit : plan?.gtts_characters_per_unit) || 10),
     cloneCharsPerToken: Math.max(1, plan?.clone_characters_per_unit || 1),
     cloneEnabled: plan?.clone_enabled !== false,

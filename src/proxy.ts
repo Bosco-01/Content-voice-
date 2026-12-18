@@ -3,7 +3,7 @@ import { ADMIN_COOKIE, cookieOptions, readSessionValue, refreshIfDue, USER_COOKI
 
 // Optimistic redirects based on the session cookies, plus the quiet backend-token refresh.
 // Pages and APIs still check the session with the backend.
-const APP = ["/studio", "/voices", "/history", "/plans", "/account"];
+const APP = ["/studio", "/voices", "/plans", "/account"];
 const AUTH = ["/login", "/signup"];
 
 type Outcome = { signedIn: boolean; set?: { name: string; value: string; maxAge: number }; clear?: string };
@@ -64,5 +64,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*", "/studio/:path*", "/voices/:path*", "/history/:path*", "/plans/:path*", "/account/:path*", "/login", "/signup", "/api/((?!cron/|auth/).*)"],
+  matcher: ["/admin", "/admin/:path*", "/studio/:path*", "/voices/:path*", "/plans/:path*", "/account/:path*", "/login", "/signup", "/api/((?!cron/|auth/).*)"],
 };

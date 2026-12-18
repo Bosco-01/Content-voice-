@@ -144,7 +144,7 @@ export async function POST(req: Request) {
       return fail(500, "Your audio was made but we couldn't save it, and it's too long to send back directly. Try a shorter script.");
     }
     dto = { ...dto, inline: { data: Buffer.from(speech.audio).toString("base64"), type: AUDIO_TYPES[speech.format] } };
-    notices.push("We couldn't save this clip to your History, so download it now if you want to keep it.");
+    notices.push("We couldn't save this clip, so download it now if you want to keep it.");
   }
 
   // The balance after this generation, straight from the backend.

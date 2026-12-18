@@ -7,6 +7,7 @@ import { track } from "@/lib/track";
 import { useAudio } from "./audio";
 import { Brand } from "./AppShell";
 import { gradAt, Ribbons } from "./brand";
+import { Footer, MarketingNav } from "./marketing";
 import { Logo } from "./Logo";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./theme";
@@ -118,7 +119,9 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
   const verifying = step === "verify";
 
   return (
-    <div className="auth">
+    <>
+      <MarketingNav signedIn={false} />
+      <div className="auth">
       <section className="auth-form">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <Brand />
@@ -288,7 +291,9 @@ export function AuthForm({ mode, promo }: { mode: Mode; promo: { slug: string; l
         )}
       </section>
       <AuthVisual promo={promo} />
-    </div>
+      </div>
+      <Footer />
+    </>
   );
 }
 
@@ -307,7 +312,6 @@ function AuthVisual({ promo }: { promo: { slug: string; label: string } | null }
       <div style={{ position: "relative", zIndex: 1 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 18, alignItems: "flex-start" }}>
           <Logo size={40} intro reactive />
-          <span className="tagline-pill">A Maekandex product</span>
         </div>
       </div>
       <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 14 }}>

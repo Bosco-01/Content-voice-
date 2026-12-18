@@ -4,24 +4,29 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Brand } from "@/components/AppShell";
+import { Footer, MarketingNav } from "@/components/marketing";
 import { useToast } from "@/components/toast";
 
 function Frame({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
   return (
-    <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24 }}>
-      <div className="card rise" style={{ width: "100%", maxWidth: 440, padding: 28, display: "flex", flexDirection: "column", gap: 18 }}>
-        <Brand />
-        <div>
-          <h1 className="display" style={{ fontSize: 28 }}>
-            {title}
-          </h1>
-          <p className="muted" style={{ marginTop: 6 }}>
-            {sub}
-          </p>
+    <>
+      <MarketingNav signedIn={false} />
+      <main style={{ minHeight: "calc(100dvh - 160px)", display: "grid", placeItems: "center", padding: 24 }}>
+        <div className="card rise" style={{ width: "100%", maxWidth: 440, padding: 28, display: "flex", flexDirection: "column", gap: 18 }}>
+          <Brand />
+          <div>
+            <h1 className="display" style={{ fontSize: 28 }}>
+              {title}
+            </h1>
+            <p className="muted" style={{ marginTop: 6 }}>
+              {sub}
+            </p>
+          </div>
+          {children}
         </div>
-        {children}
-      </div>
-    </main>
+      </main>
+      <Footer />
+    </>
   );
 }
 

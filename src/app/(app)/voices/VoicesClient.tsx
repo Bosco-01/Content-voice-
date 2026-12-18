@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/components/toast";
 import { VoiceCard } from "@/components/voice";
-import { VoiceFilters, useVoiceFilter } from "@/components/VoiceFilters";
+import { ViewAllVoices, VoiceFilters, useVoiceFilter } from "@/components/VoiceFilters";
 import type { VoiceDTO } from "@/lib/voices";
 
 export function VoicesClient({ voices: initial, shop, myVoice }: { voices: VoiceDTO[]; shop?: React.ReactNode; myVoice?: React.ReactNode }) {
@@ -39,7 +39,7 @@ export function VoicesClient({ voices: initial, shop, myVoice }: { voices: Voice
         {f.list.length} {f.list.length === 1 ? "voice" : "voices"}
       </p>
       <div className="voice-grid" role="listbox" aria-label="Voices">
-        {f.list.map((v, i) => (
+        {f.visible.map((v, i) => (
           <div key={v.slug} className="rise" style={{ ["--d" as string]: Math.min(i, 10) } as React.CSSProperties}>
             <VoiceCard
               v={v}
@@ -52,12 +52,13 @@ export function VoicesClient({ voices: initial, shop, myVoice }: { voices: Voice
           </div>
         ))}
       </div>
+      <ViewAllVoices f={f} />
       {f.list.length === 0 && (
         <div className="card empty-out" style={{ padding: 32 }}>
-          <b>{voices.length ? "No voices match those filters" : "Voices aren't available right now"}</b>
+          <b>{voices.length ? "No voices match your search" : "Voices aren't available right now"}</b>
           {voices.length ? (
             <button className="link" onClick={f.reset}>
-              Clear filters
+              Clear search and favourites
             </button>
           ) : (
             <span className="muted">The voice service didn&apos;t return any options. Please check back shortly.</span>

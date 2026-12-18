@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/toast";
 import type { BackendPlan } from "@/lib/cvapi";
+import { startCheckout } from "@/lib/plans";
 import { track } from "@/lib/track";
 
 const check = <Icon name="check" size={16} style={{ color: "var(--ok)" }} />;
@@ -27,14 +28,13 @@ export function PlansClient({ plans, current }: { plans: BackendPlan[]; current:
   const buy = async (p: BackendPlan) => {
     track("upgrade_click", { from: "plans", plan: p.name });
     setBusy(p.id);
-    const res = await fetch("/api/plans/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId: p.id }) });
-    const data = await res.json().catch(() => ({}));
+    const res = await startCheckout(p);
     if (!res.ok) {
       setBusy(null);
-      return toast(data.error ?? "Couldn't start checkout. Try again.", "error");
+      return toast(res.error, "error");
     }
-    if (data.url) {
-      window.location.href = data.url;
+    if (res.url) {
+      window.location.href = res.url;
       return;
     }
     setBusy(null);
