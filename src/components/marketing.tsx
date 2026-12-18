@@ -11,7 +11,7 @@ import { useAudio } from "./audio";
 import { Icon } from "./Icon";
 import { ThemeToggle } from "./theme";
 import { useToast } from "./toast";
-import { Eq, PlayButton } from "./voice";
+import { Eq, PlayButton, voiceSubtitle, voiceTitle } from "./voice";
 import { Waveform } from "./Waveform";
 
 /**
@@ -120,7 +120,7 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
                 track("hero_demo_played", { voice: f.slug });
               }}
             >
-              {f.name}
+              {voiceTitle(f)}
             </button>
           ))}
         </div>
@@ -135,14 +135,14 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
         ”
       </p>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <PlayButton id={id} src={v.sampleUrl} label={`${v.name} demo`} size="lg" onPlay={() => track("hero_demo_played", { voice: v.slug })} />
+        <PlayButton id={id} src={v.sampleUrl} label={`${voiceTitle(v)} demo`} size="lg" onPlay={() => track("hero_demo_played", { voice: v.slug })} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <Waveform peaks={peaks} progress={progress} playing={mine && a.playing} height={48} bars={56} gradient drawKey={v.slug} onSeek={(f) => a.seek(id, v.sampleUrl, f)} label="Seek in demo" />
         </div>
       </div>
       <div className="muted" style={{ fontSize: 13, display: "flex", justifyContent: "space-between" }}>
         <span>
-          {v.name} · {v.language}
+          {voiceTitle(v)} · {voiceSubtitle(v) || v.language}
         </span>
         {v.demo && <span className="badge">Demo engine</span>}
       </div>
@@ -174,7 +174,7 @@ export function VoiceShowcase({ voices }: { voices: VoiceDTO[] }) {
               <div className="voice-head">
                 <div>
                   <div className="voice-name">
-                    {v.name}
+                    {voiceTitle(v)}
                     {v.premium && (
                       <span className="badge badge-accent">
                         <Icon name="sparkle" size={11} />
@@ -182,9 +182,9 @@ export function VoiceShowcase({ voices }: { voices: VoiceDTO[] }) {
                       </span>
                     )}
                   </div>
-                  <div className="voice-meta">{v.language || "Voice preset"}</div>
+                  <div className="voice-meta">{voiceSubtitle(v) || v.language || "Voice preset"}</div>
                 </div>
-                <PlayButton id={`sample:${v.slug}`} src={v.sampleUrl} label={`${v.name} sample`} onPlay={() => track("preview_played", { voice: v.slug, from: "landing" })} />
+                <PlayButton id={`sample:${v.slug}`} src={v.sampleUrl} label={`${voiceTitle(v)} sample`} onPlay={() => track("preview_played", { voice: v.slug, from: "landing" })} />
               </div>
               <Eq live={live} />
               <div className="voice-tags">
