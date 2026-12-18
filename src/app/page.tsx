@@ -43,7 +43,6 @@ export default async function Landing() {
           <span className="hero-glow" aria-hidden="true" />
           <section className="hero">
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-              <span className="tagline-pill rise">Every voice deserves to be heard.</span>
               <h1 className="display hero-h1">
                 <Words text="Turn text into" />
                 <span className="citron">
@@ -64,7 +63,7 @@ export default async function Landing() {
                 </Link>
               </div>
               <div className="dim rise" style={{ ["--d" as string]: 6, fontSize: 13 } as React.CSSProperties}>
-                {PLANS.FREE.allowance.toLocaleString()} free characters every month
+                {PLANS.FREE.allowance.toLocaleString()} free characters every month · A Maekandex product
               </div>
             </div>
             <div className="hero-art rise" style={{ ["--d" as string]: 2 } as React.CSSProperties}>

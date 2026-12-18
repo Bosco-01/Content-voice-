@@ -105,9 +105,6 @@ export function HeroDemo({ voices }: { voices: VoiceDTO[] }) {
   return (
     <div className="card demo rise" style={{ ["--d" as string]: 3 } as React.CSSProperties}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <span className="eyebrow" style={{ color: "var(--muted)" }}>
-          Live sample
-        </span>
         <div className="chips" role="group" aria-label="Choose a sample voice">
           {featured.map((f, k) => (
             <button

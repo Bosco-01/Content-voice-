@@ -125,9 +125,6 @@ export function Logo({
   return (
     <span className={`logo ${stacked ? "logo-stacked" : ""}`} style={{ ["--logo-size" as string]: `${size}px` } as React.CSSProperties}>
       <LogoMark size={stacked ? size * 2.2 : size} animated={animated} intro={intro} reactive={reactive} />
-      <span className="logo-word">
-        Content<b>Voice</b>
-      </span>
     </span>
   );
 }
