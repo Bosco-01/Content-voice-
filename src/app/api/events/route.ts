@@ -5,7 +5,7 @@ import { currentUser } from "@/lib/session";
 
 const Body = z.object({
   name: z.string().regex(/^[a-z_]{2,40}$/),
-  props: z.record(z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
+  props: z.record(z.string(), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
 });
 
 export async function POST(req: Request) {

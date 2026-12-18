@@ -31,7 +31,10 @@ export async function GET(
     let job = inflight.get(key);
     if (!job) {
       job = (async () => {
-        const r = await synthesize({ engine: "gtts", text: voice.sampleText, language: voice.languageCode, tld: voice.tld, speed: 1 }, { apiKey });
+        const r = await synthesize(
+          { engine: "gtts", text: sampleAudioTextFor(voice.languageCode), language: voice.languageCode, tld: voice.tld, speed: 1, preview: true },
+          { apiKey },
+        );
         if (!r.ok) {
           console.error("[sample]", slug, r.status, r.error);
           return null;
