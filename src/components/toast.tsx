@@ -9,13 +9,17 @@ const Ctx = createContext<(text: string, kind?: Toast["kind"], action?: Toast["a
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [list, setList] = useState<Toast[]>([]);
   const dismiss = useCallback((id: number) => {
-    setList((l) => l.map((t) => (t.id === id ? { ...t, out: true } : t)));
-    setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), 240);
+    setList((l) => (l.some((t) => t.id === id) ? l.map((t) => (t.id === id ? { ...t, out: true } : t)) : l));
+    setTimeout(() => setList((l) => (l.some((t) => t.id === id) ? l.filter((t) => t.id !== id) : l)), 240);
   }, []);
   const push = useCallback(
     (text: string, kind: Toast["kind"] = "info", action?: Toast["action"]) => {
       const id = Date.now() + Math.random();
-      setList((l) => [...l.slice(-2), { id, text, kind, action }]);
+      setList((l) => {
+        // Don't stack identical popups (e.g. the same sample failing twice).
+        if (l.some((t) => t.text === text && t.kind === kind && !t.out)) return l;
+        return [...l.slice(-2), { id, text, kind, action }];
+      });
       setTimeout(() => dismiss(id), kind === "error" ? 6500 : 3800);
     },
     [dismiss],

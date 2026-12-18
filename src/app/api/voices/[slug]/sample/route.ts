@@ -1,5 +1,6 @@
 import { findGttsVoice } from "@/lib/catalog";
 import { AUDIO_TYPES } from "@/lib/clips";
+import { sampleAudioTextFor } from "@/lib/script";
 import { synthesize } from "@/lib/speech";
 import { read, sampleKey, save, serveAudio } from "@/lib/storage";
 
@@ -26,7 +27,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
     let job = inflight.get(key);
     if (!job) {
       job = (async () => {
-        const r = await synthesize({ engine: "gtts", text: voice.sampleText, language: voice.languageCode, tld: voice.tld, speed: 1 }, { apiKey });
+        const r = await synthesize(
+          { engine: "gtts", text: sampleAudioTextFor(voice.languageCode), language: voice.languageCode, tld: voice.tld, speed: 1, preview: true },
+          { apiKey },
+        );
         if (!r.ok) {
           console.error("[sample]", slug, r.status, r.error);
           return null;

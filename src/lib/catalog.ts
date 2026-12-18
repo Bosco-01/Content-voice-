@@ -94,11 +94,86 @@ const toShopVoice = (p: Obj, owned: Set<number>): ShopVoice | null => {
 
 const ownedIds = (platform: Obj[]) => new Set(platform.map((x) => num(pick(x, "preset_id", "voice_preset_id", "voice_id", "id"), NaN)).filter(Number.isFinite));
 
-/** Presets bought by this user on the backend. Uploaded personal recordings are not part of the app. */
-async function userPresets(token: string): Promise<Obj[] | null> {
+/* ───────── The user's uploaded voice profiles ───────── */
+
+export type VoiceProfileStatus = "missing" | "processing" | "ready" | "failed" | "unknown";
+export type VoiceProfile = {
+  id: number;
+  name: string;
+  status: VoiceProfileStatus;
+  rawStatus: string;
+  createdAt: string | null;
+};
+export type VoiceProfileState = {
+  status: VoiceProfileStatus;
+  engine: string;
+  profiles: VoiceProfile[];
+};
+
+function normalizeProfileStatus(raw: string): VoiceProfileStatus {
+  const s = raw.trim().toLowerCase();
+  if (!s || /^(missing|none|not[_\s-]?found|empty)$/.test(s)) return "missing";
+  if (/fail|error|reject|invalid|cancel/.test(s)) return "failed";
+  if (/process|pending|queued|upload|prepar|creat|train/.test(s)) return "processing";
+  if (/ready|complete|success|active|available|done|clon/.test(s)) return "ready";
+  return "unknown";
+}
+
+function toVoiceProfile(p: Obj): VoiceProfile | null {
+  const id = num(pick(p, "id", "profile_id", "voice_profile_id", "voice_id"), NaN);
+  if (!Number.isFinite(id)) return null;
+  const rawStatus = str(pick(p, "status", "state", "voice_status"), "ready");
+  return {
+    id,
+    name: str(pick(p, "name", "label", "filename", "original_filename"), `My voice ${id}`),
+    status: normalizeProfileStatus(rawStatus),
+    rawStatus,
+    createdAt: str(pick(p, "created_at", "uploaded_at", "date_created"), "") || null,
+  };
+}
+
+const parseProfiles = (list: Obj[]): VoiceProfile[] => list.map(toVoiceProfile).filter((p): p is VoiceProfile => !!p);
+
+type UserVoiceLists = { platform: Obj[]; uploaded: VoiceProfile[] };
+
+/** GET /api/v1/user/voices: bought voice-shop presets and uploaded voice profiles. */
+async function userVoiceLists(token: string): Promise<UserVoiceLists | null> {
   const r = await api<unknown>("/api/v1/user/voices", { token, timeoutMs: 8000 });
   if (!r.ok || !isObj(r.data)) return null;
-  return listOf(r.data.platform_voices, "voices", "items");
+  return {
+    platform: listOf(r.data.platform_voices, "voices", "items"),
+    uploaded: parseProfiles(listOf(r.data.uploaded_voices, "voices", "items")),
+  };
+}
+
+/**
+ * The user's uploaded voice profiles from GET /api/v1/user/voice-profile, merged with
+ * uploaded_voices from GET /api/v1/user/voices. Either endpoint can be the source of truth
+ * for the list; the overall status comes from the voice-profile reply when present.
+ */
+export async function voiceProfileState(token: string): Promise<VoiceProfileState> {
+  const [profile, mine] = await Promise.all([
+    api<unknown>("/api/v1/user/voice-profile", { token, timeoutMs: 8000 }),
+    userVoiceLists(token),
+  ]);
+  const d = profile.ok && isObj(profile.data) ? profile.data : {};
+  const merged = new Map<number, VoiceProfile>();
+  for (const p of [...parseProfiles(listOf(d.profiles, "uploaded_voices", "items", "voices")), ...(mine?.uploaded ?? [])]) {
+    if (!merged.has(p.id)) merged.set(p.id, p);
+  }
+  const profiles = Array.from(merged.values());
+  const raw = str(pick(d, "voice_profile", "status"));
+  let status = raw ? normalizeProfileStatus(raw) : "missing";
+  if ((status === "missing" || status === "unknown") && profiles.length) {
+    status = profiles.some((p) => p.status === "ready")
+      ? "ready"
+      : profiles.some((p) => p.status === "processing")
+        ? "processing"
+        : profiles.some((p) => p.status === "failed")
+          ? "failed"
+          : "missing";
+  }
+  return { status, engine: str(pick(d, "generation_engine", "engine"), "Chatterbox"), profiles };
 }
 
 /* ───────── The API voice catalogue ───────── */
@@ -180,11 +255,12 @@ export async function defaultGttsVoice(): Promise<GttsVoice | null> {
 
 /** Every preset for sale, marked with whether this user owns it. */
 export async function shopVoices(token?: string): Promise<ShopVoice[]> {
-  const [catalogue, platform] = await Promise.all([voiceCatalogue(), token ? userPresets(token) : Promise.resolve(null)]);
-  const owned = ownedIds(platform ?? []);
+  const [catalogue, mine] = await Promise.all([voiceCatalogue(), token ? userVoiceLists(token) : Promise.resolve(null)]);
+  const platform = mine?.platform ?? [];
+  const owned = ownedIds(platform);
   const list = catalogue.presets.map((p) => ({ ...p, owned: p.owned || owned.has(p.id) }));
   // Bought voices that are no longer on sale stay usable.
-  for (const raw of platform ?? []) {
+  for (const raw of platform) {
     const p = isObj(raw.preset) ? { ...raw.preset, ...raw } : raw;
     const v = toShopVoice(p, owned);
     if (v && !list.some((x) => x.id === v.id)) list.push({ ...v, owned: true });

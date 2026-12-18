@@ -8,10 +8,10 @@ export const EXPRESSIONS = ["natural", "calm", "energetic"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
 export type SpeechRequest =
-  /** speed: 1 = normal pace; 0.75 reads slowly; above 1 reads faster. */
-  | { engine: "gtts"; text: string; language: string; tld: string; speed: number }
-  /** A voice preset bought in the voice shop, addressed by its backend id. */
-  | { engine: "clone"; text: string; speed: number; expression: Expression; voiceId: number };
+  /** speed: 1 = normal pace; 0.75 reads slowly; above 1 reads faster. preview asks for the backend's 14-second preview. */
+  | { engine: "gtts"; text: string; language: string; tld: string; speed: number; preview?: boolean }
+  /** A voice preset bought in the voice shop, or one of the user's uploaded voice profiles. */
+  | { engine: "clone"; text: string; speed: number; expression: Expression; voiceId?: number; voiceProfileId?: number };
 
 export type Speech = { audio: Buffer; format: AudioFormat; durationMs: number; peaks: number[]; engine: string; meta: Record<string, unknown> };
 export type SpeechResult = { ok: true; speech: Speech } | { ok: false; status: number; error: string };
@@ -77,11 +77,21 @@ export function describeAudio(audio: Buffer, hint: string): Omit<Speech, "audio"
  */
 export async function synthesize(req: SpeechRequest, auth: { token?: string; apiKey?: string }): Promise<SpeechResult> {
   const base = auth.token ? "/api/v1/user" : "/api/v1";
-  const path = req.engine === "gtts" ? `${base}/gtts/speech` : `${base}/speech`;
+  const path =
+    req.engine === "gtts"
+      ? `${base}/gtts/speech${req.preview ? "/preview" : ""}`
+      : `${base}/speech`;
   const json =
     req.engine === "gtts"
       ? { text: req.text, language: req.language, tld: req.tld, ...gttsPace(req.speed) }
-      : { text: req.text, language: "en", speed: snapSpeed(req.speed), expression: req.expression, voice_id: req.voiceId };
+      : {
+          text: req.text,
+          language: "en",
+          speed: snapSpeed(req.speed),
+          expression: req.expression,
+          ...(req.voiceId !== undefined ? { voice_id: req.voiceId } : {}),
+          ...(req.voiceProfileId !== undefined ? { voice_profile_id: req.voiceProfileId } : {}),
+        };
   const r = await api<Record<string, unknown>>(path, { ...auth, json, idempotent: true, timeoutMs: 240_000 });
   if (!r.ok) return r;
 

@@ -3,7 +3,7 @@ import { ADMIN_COOKIE, cookieOptions, readSessionValue, refreshIfDue, USER_COOKI
 
 // Optimistic redirects based on the session cookies, plus the quiet backend-token refresh.
 // Pages and APIs still check the session with the backend.
-const APP = ["/studio", "/voices", "/history", "/plans", "/account"];
+const APP = ["/studio", "/voices", "/plans", "/account"];
 const AUTH = ["/login", "/signup"];
 
 type Outcome = { signedIn: boolean; set?: { name: string; value: string; maxAge: number }; clear?: string };
@@ -41,12 +41,12 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin-api")) {
     const o = await check(request, "admin", ADMIN_COOKIE);
     if (pathname.startsWith("/api/")) return finish(next(request), o);
-    if (!o.signedIn && pathname !== "/admin/login") {
+    if (!o.signedIn && pathname !== "/admin/login" && pathname !== "/admin/setup") {
       const url = new URL("/admin/login", request.url);
       url.searchParams.set("next", pathname + search);
       return finish(NextResponse.redirect(url), o);
     }
-    if (o.signedIn && pathname === "/admin/login") return finish(NextResponse.redirect(new URL("/admin", request.url)), o);
+    if (o.signedIn && (pathname === "/admin/login" || pathname === "/admin/setup")) return finish(NextResponse.redirect(new URL("/admin", request.url)), o);
     return finish(next(request), o);
   }
 
@@ -64,5 +64,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*", "/studio/:path*", "/voices/:path*", "/history/:path*", "/plans/:path*", "/account/:path*", "/login", "/signup", "/api/((?!cron/|auth/).*)"],
+  matcher: ["/admin", "/admin/:path*", "/studio/:path*", "/voices/:path*", "/plans/:path*", "/account/:path*", "/login", "/signup", "/api/((?!cron/|auth/).*)"],
 };

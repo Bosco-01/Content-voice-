@@ -30,7 +30,6 @@ export default async function PricingPage() {
     ["Voice previews", yes, yes, yes],
     ["Speed control", yes, yes, yes],
     ["Expression styles (preset voices)", yes, yes, yes],
-    ["History", "Latest clip, 24 hours", "90 days", "1 year"],
     ["Commercial licence", "—", yes, yes],
     ["Developer API key", yes, yes, yes],
     ["When you run out of tokens", "Paused until they top up", "Paused until they top up", "Agreed with you"],

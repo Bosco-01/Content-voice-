@@ -10,7 +10,6 @@ import { UsageMeter, type UsageView } from "./UsageMeter";
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/studio", label: "Studio", icon: "studio" },
   { href: "/voices", label: "Library", icon: "voices" },
-  { href: "/history", label: "History", icon: "history" },
   { href: "/plans", label: "Plans", icon: "card" },
   { href: "/account", label: "Settings", icon: "settings" },
 ];
@@ -60,7 +59,6 @@ export function AppShell({
             <Link key={n.href} href={n.href} aria-current={path.startsWith(n.href) ? "page" : undefined}>
               <Icon name={n.icon} size={19} />
               {n.label}
-              {n.href === "/history" && planName === "Free" && <span className="badge nav-badge">Pro</span>}
             </Link>
           ))}
           {isAdmin && (

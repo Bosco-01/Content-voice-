@@ -7,6 +7,18 @@ import { useAudio, useLevelVar } from "./audio";
 import { useToast } from "./toast";
 import { Icon } from "./Icon";
 
+/** Standard voices with one accent are named "Default" by the API; show their language instead. */
+const isDefaultAccent = (v: Pick<VoiceDTO, "kind" | "accent">) => v.kind === "gtts" && v.accent.toLowerCase() === "default";
+
+export function voiceTitle(v: Pick<VoiceDTO, "kind" | "name" | "language" | "accent">) {
+  return isDefaultAccent(v) && v.language ? v.language : v.name;
+}
+
+export function voiceSubtitle(v: Pick<VoiceDTO, "kind" | "accent" | "language">) {
+  if (v.kind !== "gtts") return "";
+  return isDefaultAccent(v) ? "Default accent" : v.language;
+}
+
 /** Play/pause with a ring that fills with playback progress. */
 export function PlayButton({
   id,
@@ -130,7 +142,7 @@ export function VoiceCard({
       <div className="voice-head">
         <div style={{ minWidth: 0 }}>
           <div className="voice-name">
-            {v.name}
+            {voiceTitle(v)}
             {v.premium && (
               <span className="badge badge-accent" title="Premium voice">
                 {locked ? <Icon name="lock" size={11} /> : <Icon name="sparkle" size={11} />}
@@ -139,7 +151,7 @@ export function VoiceCard({
             )}
           </div>
           <div className="voice-meta">
-            {v.shopId ? `Voice shop${v.gender ? ` · ${v.gender}` : ""}` : v.language || "Voice preset"}
+            {v.shopId ? `Voice shop${v.gender ? ` · ${v.gender}` : ""}` : v.kind === "profile" ? "My voice" : voiceSubtitle(v) || "Voice preset"}
           </div>
         </div>
         <div className="voice-actions">
@@ -147,7 +159,7 @@ export function VoiceCard({
             <PlayButton
               id={`sample:${v.slug}`}
               src={v.sampleUrl}
-              label={`${v.name} sample`}
+              label={`${voiceTitle(v)} sample`}
               onPlay={() => track("preview_played", { voice: v.slug })}
             />
           ) : (
@@ -170,7 +182,7 @@ export function VoiceCard({
             type="button"
             className="icon-btn voice-fav"
             style={{ color: v.favourite ? "var(--accent-text)" : undefined }}
-            aria-label={v.favourite ? `Remove ${v.name} from favourites` : `Add ${v.name} to favourites`}
+            aria-label={v.favourite ? `Remove ${voiceTitle(v)} from favourites` : `Add ${voiceTitle(v)} to favourites`}
             aria-pressed={v.favourite}
             onClick={(e) => {
               e.stopPropagation();
